@@ -5,12 +5,12 @@ This procedure publishes the Debian Vault project in
 Preserve this repository’s published Git history. The separate
 `btcpavao/core-vault` Tauri application is a different project.
 
-## Current v0.9.0 publication
+## Current v1.0.0 publication
 
-The accepted v0.9.0 image is the unchanged local desktop-tuning-v2 candidate,
-SHA-256 `615067c09f573a4476c7039adc90e58f75a46bdf20a028fd3c58f3e300c832fe`,
+The accepted v1.0.0 image is the locally assembled and verified image (`bitcoin-core-vault-v1.0.0-amd64.iso`),
+SHA-256 `ecb9a9a75902061b5a689740f152b4dbab2da684eca7ddf6200737aaf1dcf137`,
 1,133,379,584 bytes. Use the versioned asset name
-`bitcoin-core-vault-v0.9.0-amd64.iso` and retain its original build identity in
+`bitcoin-core-vault-v1.0.0-amd64.iso` and retain its original build identity in
 `BUILD-PROVENANCE.json`. The [current guide](docs/REBUILD.md) separates a
 functional source-build entry point from the missing independent byte-identical
 rebuild evidence. Older v0.8.0 compiler/repacking commands and successful
@@ -63,15 +63,15 @@ superseded kiosk or persistent-home design.
 
 Document all host packages and preparation steps. Check that a fresh checkout
 obtains every required build input and matching manifest. Keep package versions
-aligned with the current gates: Core 32.1, backup 0.7.6, Calamares
-3.3.14-1+corevault10localrolesfix1 and Thunar 4.20.2-1+deb13u1+corevault2. Confirm these versions against the authoritative tree
+aligned with the current gates: Core 32.1, backup 0.7.7, Calamares
+3.3.14-1+corevault12multidisk1 and Thunar 4.20.2-1+deb13u1+corevault2. Confirm these versions against the authoritative tree
 before publication.
 
 For a published version, follow the build entry point and limitations in its
-tagged [build instructions](docs/REBUILD.md). v0.9.0 exposes
+tagged [build instructions](docs/REBUILD.md). v1.0.0 exposes
 `tools/core-vault/build-live-iso.sh` for a new functional image build. The older
 `tools/rebuild/build.sh` native path retains corevault6 packaging assumptions
-and is not a proven v10/v0.9.0 recipe. Its original binary comparison gates
+and is not a proven v12/v1.0.0 recipe. Its original binary comparison gates
 remain intact; no new native binary equality is claimed.
 Record the actual release packaging inputs and compare the completed artifact
 with the image approved for publication. Do not describe a new source build as
@@ -114,8 +114,8 @@ build-assets/core-vault-calamares-v1/source-artifacts/
 ```
 
 Retain those artifacts even though the builder workspace is excluded from Git.
-v0.9.0 additionally publishes `bitcoin-core-vault-v0.9.0-calamares-source.tar.xz`,
-an export of the complete retained as-used v10 source and original incremental
+v1.0.0 additionally publishes `bitcoin-core-vault-v1.0.0-calamares-source.tar.xz`,
+an export of the complete retained as-used Calamares `3.3.14-1+corevault12multidisk1` source and build
 build evidence. Its provenance explicitly distinguishes it from a fresh clean
 binary rebuild or a pristine Debian source package. The pinned T2 binary and
 its signed repository metadata remain recorded separately, including the

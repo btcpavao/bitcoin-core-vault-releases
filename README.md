@@ -10,13 +10,11 @@ Run Vault as a Live RAM session or install its operating system on an internal
 disk. In both modes, the Vault account's home and private working data stay in
 RAM. Export the files you want to keep before ending the session.
 
-**[Download Bitcoin Core Vault v0.9.0 for amd64](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v0.9.0/bitcoin-core-vault-v0.9.0-amd64.iso).** This release adds Legacy BIOS and UEFI advanced installation, automatic Apple T2 kernel selection, installed device preferences, corrected Date & Time controls, a desktop clock and a compact application taskbar.
+**[Download Bitcoin Core Vault v1.0.0 for amd64](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.0/bitcoin-core-vault-v1.0.0-amd64.iso).** This release introduces a unified visual system with Dark and Light themes, a card-first visually enriched Vault Guide, and multi-disk Calamares fixes (`Install to disk` drive binding and `Advanced partitioning` button layout).
 
-[Verify the signed download](#release-verification-and-status) · [Inspect the source and build status](docs/REBUILD.md) · [Release notes](docs/RELEASE-v0.9.0.md)
+[Verify the signed download](#release-verification-and-status) · [Inspect the source and build status](docs/REBUILD.md) · [Release notes](docs/RELEASE-v1.0.0.md)
 
-The published ISO is the exact locally built image approved after testing. Its source and retained build evidence are supplied. An independent byte-identical rebuild of **v0.9.0** has not been established; the earlier v0.8.0 reproducibility results remain specific to that release.
-
-The publication source includes one [documented review-metadata correction](docs/REBUILD.md#known-metadata-difference) made after ISO assembly. The accepted ISO retains its original metadata; a complete current source-to-ISO payload-gate pass is not claimed.
+The published ISO is the exact locally built image approved after VM and ThinkPad T550 hardware testing. Its source, Calamares source companion, package inventory, and validation records are supplied. An independent byte-identical rebuild of **v1.0.0** has not been established.
 
 A single valid Bitcoin Core SQLite
 `wallet.dat` is encrypted directly using standard AES-256 CFB+MDC OpenPGP,
@@ -176,7 +174,7 @@ Test recovery on the actual target operating system before relying on it.
 
 ## Source, build inputs and reproducibility
 
-[The v0.9.0 build guide](docs/REBUILD.md) explains how to verify the released
+[The v1.0.0 build guide](docs/REBUILD.md) explains how to verify the released
 bytes, inspect the tagged source and prepare a new functional source build.
 The [native package guide](docs/NATIVE-REBUILD.md) describes the exact retained
 Calamares source companion, the packaged Thunar sources and the T2 input pins.
@@ -194,12 +192,12 @@ and in [historical documentation](docs/history/v0.8.0/INDEX.md).
 
 ## Release verification and status
 
-Download `bitcoin-core-vault-v0.9.0-amd64.iso`, `SHA256SUMS`,
+Download `bitcoin-core-vault-v1.0.0-amd64.iso`, `SHA256SUMS`,
 `SHA256SUMS.asc` and `btcpavao-pgp.asc` from the
-[v0.9.0 release](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/tag/v0.9.0). The ISO is **1,133,379,584 bytes** and its SHA-256 is
+[v1.0.0 release](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/tag/v1.0.0). The ISO is **1,133,379,584 bytes** and its SHA-256 is
 
 ```text
-615067c09f573a4476c7039adc90e58f75a46bdf20a028fd3c58f3e300c832fe
+ecb9a9a75902061b5a689740f152b4dbab2da684eca7ddf6200737aaf1dcf137
 ```
 
 Inspect the public key with `gpg --show-keys --with-fingerprint btcpavao-pgp.asc`
@@ -221,15 +219,15 @@ personal keys.
   trap 'rm -rf -- "$keyring"' EXIT
   gpg --homedir "$keyring" --batch --import btcpavao-pgp.asc
   gpg --homedir "$keyring" --batch --assert-signer 787A2AAFB0D119CA0522B2A5B9C99AF8578896D0 --verify SHA256SUMS.asc SHA256SUMS
-  iso=bitcoin-core-vault-v0.9.0-amd64.iso
+  iso=bitcoin-core-vault-v1.0.0-amd64.iso
   awk -v name="$iso" '$2 == name || $2 == "*" name {print; n++} END {if (n != 1) exit 1}' SHA256SUMS |
     sha256sum --strict --check -
 )
 ```
 
 GnuPG should report a good signature from the confirmed key. The following
-line should name the v0.9.0 ISO and report `OK`. The [build provenance](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v0.9.0/BUILD-PROVENANCE.json)
-and [release notes](docs/RELEASE-v0.9.0.md) distinguish final-ISO content/UI checks,
+line should name the v1.0.0 ISO and report `OK`. The [build provenance](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.0/BUILD-PROVENANCE.json)
+and [release notes](docs/RELEASE-v1.0.0.md) distinguish final-ISO content/UI checks,
 earlier installer/settings checks and Pavao's physical-machine acceptance.
 A successful checksum check authenticates the selected release bytes; it does
 not replace hardware testing or a security review.
@@ -254,7 +252,7 @@ to their original releases, not automatically to this ISO.
 ## Source and licenses
 
 The public repository preserves the published Git history. The
-[v0.9.0 source snapshot](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v0.9.0/bitcoin-core-vault-v0.9.0-source.tar.gz)
+[v1.0.0 source snapshot](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.0/bitcoin-core-vault-v1.0.0-source.tar.gz)
 contains the tagged Vault files for inspection; `SOURCE-COMMIT.txt` identifies
 that revision and is covered by the release's checksum list. Large upstream
 T2 inputs are fetched by exact size/hash pins instead of being stored in Git.
@@ -265,5 +263,5 @@ Release asset.
 Original Vault integration is licensed under the scoped [MIT license](LICENSE).
 Upstream programs, patches, libraries and artwork retain their own licenses.
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md),
-[the current release scope](docs/RELEASE-v0.9.0.md) and the
+[the current release scope](docs/RELEASE-v1.0.0.md) and the
 [historical test record](docs/TESTING.md).
