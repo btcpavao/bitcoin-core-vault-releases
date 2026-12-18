@@ -8,23 +8,16 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, '/usr/lib/core-vault')
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/core-vault'))
 from runtime import rpc, CORE
+from theme import app_stylesheet, configure_application
 from PySide6.QtCore import Qt, QTimer, QLockFile
 from PySide6.QtGui import QClipboard, QFont
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
                               QMessageBox, QPushButton, QVBoxLayout)
 
 COUNTDOWN_SECONDS = 300
-STYLE = """
-QWidget { background:#191919; color:#f0f0f0; }
-QLabel { background:transparent; }
-QPushButton { background:#272727; border:1px solid #626262;
- border-radius:5px; padding:9px 16px; min-height:24px; }
-QPushButton:hover { border-color:#aaa; }
-QPushButton:focus { border:2px solid #8fbee8; padding:8px 15px; }
-QLabel#countdown { font-size:48px; font-weight:600; }
-"""
+STYLE = app_stylesheet('dark')
 
 def core_running():
     for directory in Path('/proc').iterdir():
@@ -179,9 +172,9 @@ def main():
     parser.add_argument('--restart', action='store_true')
     args = parser.parse_args()
     app = QApplication(sys.argv)
-    app.setStyle('Fusion')
+    configure_application(app)
     app.setFont(QFont('DejaVu Sans', 12))
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(app_stylesheet())
     app.setQuitOnLastWindowClosed(False)
     if os.geteuid() == 0:
         QMessageBox.warning(None, 'Private session still active', 'Please use the Vault desktop account.')

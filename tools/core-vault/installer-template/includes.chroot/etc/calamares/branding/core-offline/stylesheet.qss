@@ -26,27 +26,80 @@ QLabel#summaryTitle { font-size: 22px; font-weight: 600; color: #ffffff; padding
 QLabel#summaryItemTitle { font-size: 14px; font-weight: 600; color: #b8b8b8; padding-left: 24px; }
 QWidget#summaryStep QScrollArea { background: #000000; border: none; }
 QLineEdit, QComboBox, QListView, QTreeView, QTextEdit, QTextBrowser {
-  background: #121212; color: white; border: 1px solid #4a4a4a; border-radius: 6px;
-  selection-background-color: #343434; selection-color: white; padding: 6px;
+  background: #121212; color: white; border: 1px solid #4a4a4a; border-radius: 7px;
+  selection-background-color: #242424; selection-color: white; padding: 6px 9px;
 }
-QComboBox { min-height: 30px; }
+QLineEdit:focus, QComboBox:focus, QListView:focus, QTreeView:focus {
+  border: 2px solid #f7931a; padding: 5px 8px;
+}
+QComboBox { min-height: 24px; padding-right: 28px; }
+QComboBox:focus { padding-right: 27px; }
+QComboBox::drop-down {
+  subcontrol-origin: padding; subcontrol-position: center right;
+  width: 24px; border: none; background: transparent;
+}
+QComboBox::down-arrow {
+  image: url(/etc/calamares/branding/core-offline/spin-down.svg); width: 12px; height: 8px;
+}
 QListView { outline: 0; }
-QListView::item { padding: 4px 7px; }
-QListView::item:selected { background: #343434; color: #ffffff; }
-QPushButton {
-  background: #171717; color: white; border: 1px solid #696969;
-  border-radius: 6px; padding: 9px 18px; min-height: 22px;
+QListView::item { padding: 5px 8px; border-radius: 4px; }
+QListView::item:selected { background: #262626; color: #ffffff; }
+QTreeView::item { padding: 5px 6px; }
+QTreeView::item:selected { background: #262626; color: #ffffff; }
+QHeaderView::section {
+  background: #171717; color: #b8b8b8; font-weight: 600;
+  border: none; border-bottom: 1px solid #2e2e2e; padding: 6px 8px;
 }
-QPushButton:hover { background: #292929; }
+QPushButton {
+  background: #181818; color: #f2f2f2; border: 1px solid #4a4a4a;
+  border-radius: 7px; padding: 9px 18px; min-height: 22px;
+}
+QPushButton:hover { background: #262626; border-color: #666666; }
 QPushButton:focus { border: 2px solid #f7931a; }
 QPushButton:disabled { color: #777777; border-color: #303030; background: #151515; }
-QPushButton#view-button-next { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 600; }
-QPushButton#view-button-next:disabled { background: #303030; color: #888888; border-color: #303030; }
+QPushButton#view-button-next, QPushButton#coreDialogPrimary {
+  background: #f2f2f2; color: #0b0b0b; border: 1px solid #f2f2f2; font-weight: 700;
+}
+QPushButton#view-button-next:hover, QPushButton#coreDialogPrimary:hover { background: #ffffff; border-color: #ffffff; }
+QPushButton#view-button-next:disabled, QPushButton#coreDialogPrimary:disabled { background: #303030; color: #888888; border-color: #303030; }
 QPushButton#view-button-cancel { min-width: 110px; }
+QDialog, QMessageBox { background: #111111; color: #f2f2f2; border: 1px solid #3c3c3c; }
 QProgressBar { border: 1px solid #454545; border-radius: 4px; background: #151515; text-align: center; min-height: 18px; }
 QProgressBar::chunk { background: #ffffff; }
-QScrollBar:vertical { background: #111111; width: 13px; }
-QScrollBar::handle:vertical { background: #555555; min-height: 28px; border-radius: 5px; }
+/* One complete scrollbar treatment for Advanced, Review and native lists.
+ * The 16px lane stays easy to grab; the inset thumb matches the dark controls. */
+QScrollBar:vertical {
+  background: #111111; border: none; border-radius: 8px;
+  width: 16px; margin: 0px;
+}
+QScrollBar:horizontal {
+  background: #111111; border: none; border-radius: 8px;
+  height: 16px; margin: 0px;
+}
+QScrollBar::handle:vertical {
+  background: #777777; border: 3px solid #111111;
+  border-radius: 8px; min-height: 32px;
+}
+QScrollBar::handle:horizontal {
+  background: #777777; border: 3px solid #111111;
+  border-radius: 8px; min-width: 32px;
+}
+QScrollBar::handle:hover { background: #b8b8b8; }
+QScrollBar::handle:pressed { background: #d8d8d8; }
+QScrollBar::handle:focus { border-color: #f7931a; }
+QScrollBar::handle:disabled { background: #3a3a3a; border-color: #111111; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+  height: 0px; border: none; background: none;
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+  width: 0px; border: none; background: none;
+}
+QScrollBar::up-arrow, QScrollBar::down-arrow,
+QScrollBar::left-arrow, QScrollBar::right-arrow {
+  image: none; width: 0px; height: 0px; border: none; background: none;
+}
+QScrollBar::add-page, QScrollBar::sub-page { background: none; border: none; }
+QAbstractScrollArea::corner { background: #111111; border: none; }
 QToolTip { background: #222222; color: #ffffff; border: 1px solid #666666; }
 
 
@@ -143,15 +196,16 @@ QCheckBox#coreVaultEraseConsent::indicator:checked {
 }
 QCheckBox#coreVaultEraseConsent::indicator:hover { border-color: #ffffff; }
 QCheckBox#coreVaultEraseConsent::indicator:focus { border: 2px solid #f7931a; }
-/* Use the list popup: native menu margins otherwise paint bright bands. */
-QComboBox { combobox-popup: 0; selection-background-color: #343434; selection-color: #ffffff; }
+/* Use the list popup: fix QComboBoxPrivateContainer double-border clipping. */
+QComboBox { combobox-popup: 0; selection-background-color: #242424; selection-color: #ffffff; }
 QComboBox QAbstractItemView {
-  background: #121212; color: #ffffff; border: 1px solid #4a4a4a;
-  border-radius: 0px; padding: 4px; outline: 0;
-  selection-background-color: #343434; selection-color: #ffffff;
+  background: #121212; color: #ffffff; border: 1px solid #555555;
+  border-radius: 7px; padding: 4px; outline: 0;
+  selection-background-color: #242424; selection-color: #ffffff;
 }
-QComboBox QAbstractItemView::item:selected { background: #343434; color: #ffffff; }
-QComboBoxPrivateContainer { background: #121212; border: 1px solid #4a4a4a; padding: 0px; }
+QComboBox QAbstractItemView::item { min-height: 26px; padding: 4px 8px; border-radius: 4px; }
+QComboBox QAbstractItemView::item:selected { background: #242424; color: #ffffff; }
+QComboBoxPrivateContainer { background: transparent; border: none; padding: 0px; margin: 0px; }
 QWidget#coreVaultWizardSurface[coreVaultCompact="true"] QLabel#coreOfflineReviewCard {
   font-size: 13px; padding: 4px;
 }
@@ -162,8 +216,12 @@ QWidget#coreVaultWizardSurface[coreVaultCompact="true"] QLabel#summaryItemTitle,
 QWidget#coreVaultWizardSurface[coreVaultCompact="true"] QLabel#summaryItemBody { font-size: 13px; }
 
 /* Native partition choices/editors: retain the established installer palette. */
+QWidget#coreInstallMethodErase,
+QWidget#coreInstallMethodAdvanced {
+  background: #121212; border: 1px solid #2e2e2e; border-radius: 8px;
+}
 QWidget#coreInstallMethodErase QRadioButton,
-QWidget#coreInstallMethodAdvanced QRadioButton { padding: 10px 2px; }
+QWidget#coreInstallMethodAdvanced QRadioButton { padding: 10px 8px; background: transparent; }
 QWidget#coreInstallMethodErase QRadioButton::indicator,
 QWidget#coreInstallMethodAdvanced QRadioButton::indicator {
   width: 20px; height: 20px; border: 1px solid #b8b8b8;

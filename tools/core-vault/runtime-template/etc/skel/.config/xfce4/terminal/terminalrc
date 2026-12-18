@@ -1,0 +1,9 @@
+[Configuration]
+ColorForeground=#e5e5e5
+ColorBackground=#0a0a0a
+ColorCursor=#f7931a
+ColorSelectionUseDefault=FALSE
+ColorSelectionBackground=#343434
+ColorSelection=#ffffff
+ScrollingBar=TERMINAL_SCROLLBAR_RIGHT
+MiscMenubarDefault=TRUE

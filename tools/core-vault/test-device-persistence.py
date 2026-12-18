@@ -111,6 +111,8 @@ class DevicePersistenceTests(unittest.TestCase):
                ('layout', {**LAYOUT, 'command': 'touch /tmp/private'}),
                ('input', {**INPUT, 'password': 'never-store'}),
                ('pointer', {'schema': 1, 'devices': {'QA mouse': float('nan')}}),
+               ('appearance', {'schema': 1, 'theme': 'neon'}),
+               ('appearance', {'schema': 2, 'theme': 'light'}),
                (['timezone'], 'Europe/Zagreb')]
         for component, value in bad:
             with self.subTest(component=component), self.assertRaises((ValueError, TypeError)):
@@ -153,8 +155,9 @@ class DevicePersistenceTests(unittest.TestCase):
         self.assertEqual(path.read_text(), raw)
 
     def test_boot_restore_only_maps_typed_device_files_and_timezone(self):
+        appearance = {'schema': 1, 'theme': 'light'}
         for name, value in [('layout', LAYOUT), ('input', INPUT), ('pointer', POINTER),
-                            ('timezone', 'Europe/Zagreb')]:
+                            ('appearance', appearance), ('timezone', 'Europe/Zagreb')]:
             state.save_component(name, value)
         time_api = SimpleNamespace(apply_timezone_only=unittest.mock.Mock(),
                                    zone_file=importlib.import_module('vault_time').zone_file)
@@ -166,7 +169,8 @@ class DevicePersistenceTests(unittest.TestCase):
         self.assertEqual(restore.call_args_list, [
             unittest.mock.call('.config/bitcoin-core-vault/keyboard-layout.json', LAYOUT),
             unittest.mock.call('.config/bitcoin-core-vault/input.json', INPUT),
-            unittest.mock.call('.config/bitcoin-core-vault/pointer.json', POINTER)])
+            unittest.mock.call('.config/bitcoin-core-vault/pointer.json', POINTER),
+            unittest.mock.call('.config/bitcoin-core-vault/appearance.json', appearance)])
         time_api.apply_timezone_only.assert_called_once_with('Europe/Zagreb')
         self.commands.assert_not_called()
 

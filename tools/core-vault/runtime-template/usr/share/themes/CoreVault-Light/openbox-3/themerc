@@ -1,0 +1,96 @@
+# Bitcoin Core Vault — Light Openbox theme
+# Minimal light appliance chrome matching Core Light mode.
+
+border.width: 1
+padding.width: 4
+padding.height: 3
+window.handle.width: 2
+window.client.padding.width: 0
+window.client.padding.height: 0
+
+window.active.border.color: #c6c3ba
+window.inactive.border.color: #dad7cf
+window.active.client.color: #eae8e3
+window.inactive.client.color: #f2f1ed
+
+window.active.title.bg: Solid Flat
+window.active.title.bg.color: #eae8e3
+window.inactive.title.bg: Solid Flat
+window.inactive.title.bg.color: #f2f1ed
+window.active.label.bg: Parentrelative
+window.inactive.label.bg: Parentrelative
+window.active.label.text.color: #161616
+window.inactive.label.text.color: #575550
+window.label.text.justify: Left
+
+window.active.handle.bg: Solid Flat
+window.active.handle.bg.color: #eae8e3
+window.inactive.handle.bg: Solid Flat
+window.inactive.handle.bg.color: #f2f1ed
+window.active.grip.bg: Parentrelative
+window.inactive.grip.bg: Parentrelative
+
+window.active.button.unpressed.bg: Parentrelative
+window.active.button.unpressed.image.color: #161616
+window.active.button.hover.bg: Solid Flat
+window.active.button.hover.bg.color: #dcd9d0
+window.active.button.hover.image.color: #161616
+window.active.button.pressed.bg: Solid Flat
+window.active.button.pressed.bg.color: #cfccc4
+window.active.button.pressed.image.color: #161616
+window.active.button.disabled.bg: Parentrelative
+window.active.button.disabled.image.color: #8f8c84
+window.active.button.toggled.unpressed.bg: Parentrelative
+window.active.button.toggled.unpressed.image.color: #161616
+window.active.button.toggled.hover.bg: Solid Flat
+window.active.button.toggled.hover.bg.color: #dcd9d0
+window.active.button.toggled.hover.image.color: #161616
+window.active.button.toggled.pressed.bg: Solid Flat
+window.active.button.toggled.pressed.bg.color: #cfccc4
+window.active.button.toggled.pressed.image.color: #161616
+
+window.inactive.button.unpressed.bg: Parentrelative
+window.inactive.button.unpressed.image.color: #575550
+window.inactive.button.hover.bg: Solid Flat
+window.inactive.button.hover.bg.color: #e3e0d8
+window.inactive.button.hover.image.color: #161616
+window.inactive.button.pressed.bg: Solid Flat
+window.inactive.button.pressed.bg.color: #d6d3ca
+window.inactive.button.pressed.image.color: #161616
+window.inactive.button.disabled.bg: Parentrelative
+window.inactive.button.disabled.image.color: #9e9b93
+window.inactive.button.toggled.unpressed.bg: Parentrelative
+window.inactive.button.toggled.unpressed.image.color: #575550
+window.inactive.button.toggled.hover.bg: Solid Flat
+window.inactive.button.toggled.hover.bg.color: #e3e0d8
+window.inactive.button.toggled.hover.image.color: #161616
+window.inactive.button.toggled.pressed.bg: Solid Flat
+window.inactive.button.toggled.pressed.bg.color: #d6d3ca
+window.inactive.button.toggled.pressed.image.color: #161616
+
+menu.border.width: 1
+menu.overlap.x: 0
+menu.overlap.y: 0
+menu.border.color: #c6c3ba
+menu.title.bg: Solid Flat
+menu.title.bg.color: #eae8e3
+menu.title.text.color: #161616
+menu.items.bg: Solid Flat
+menu.items.bg.color: #ffffff
+menu.items.text.color: #161616
+menu.items.disabled.text.color: #8f8c84
+menu.items.active.bg: Solid Flat
+menu.items.active.bg.color: #eeece6
+menu.items.active.text.color: #161616
+menu.separator.color: #dad7cf
+
+osd.border.width: 1
+osd.border.color: #c6c3ba
+osd.bg: Solid Flat
+osd.bg.color: #f7f6f3
+osd.label.bg: Parentrelative
+osd.label.text.color: #161616
+osd.hilight.bg: Solid Flat
+osd.hilight.bg.color: #eae8e3
+osd.unhilight.bg: Solid Flat
+osd.unhilight.bg.color: #ffffff

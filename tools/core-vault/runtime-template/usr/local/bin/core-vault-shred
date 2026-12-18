@@ -19,24 +19,10 @@ from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
                                QPlainTextEdit, QProgressBar, QPushButton,
                                QVBoxLayout)
 
-STYLE = '''
-QDialog { background: #111111; color: #f2f2f2; }
-QLabel { color: #eeeeee; background: transparent; }
-QLabel#heading { font-size: 22px; font-weight: 600; }
-QLabel#note { color: #bdbdbd; }
-QPlainTextEdit { background: #1d1d1d; color: #dedede; border: 1px solid #484848;
-                 border-radius: 5px; padding: 7px; }
-QPushButton { color: #eeeeee; background: #242424; border: 1px solid #626262;
-              border-radius: 6px; padding: 9px 16px; min-width: 90px; }
-QPushButton:hover { border-color: #a0a0a0; }
-QPushButton:focus { border: 2px solid #8fbee8; padding: 8px 15px; }
-QPushButton#delete { background: #9a302c; border-color: #c45b55; color: white; }
-QPushButton#delete:hover { background: #b13a34; }
-QPushButton:disabled { color: #888888; background: #262626; border-color: #424242; }
-QProgressBar { background: #242424; color: #eeeeee; border: 1px solid #555555;
-               border-radius: 4px; min-height: 10px; }
-QProgressBar::chunk { background: #438fcf; }
-'''
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/core-vault'))
+from theme import app_stylesheet, configure_application
+
+STYLE = app_stylesheet('dark')
 
 EXPLANATION = (
     'Quick Delete removes items without overwriting their contents. Secure Delete '
@@ -75,7 +61,7 @@ def label(text: str, name='', parent=None) -> QLabel:
 def prepare_dialog(dialog: QDialog, title: str) -> QVBoxLayout:
     dialog.setWindowTitle('Bitcoin Core Vault — Permanent deletion')
     dialog.setModal(True)
-    dialog.setStyleSheet(STYLE)
+    dialog.setStyleSheet(app_stylesheet())
     dialog.setMinimumWidth(450)
     dialog.resize(620, 400)
     layout = QVBoxLayout(dialog)
@@ -368,7 +354,7 @@ def main() -> int:
     parser.add_argument('paths', nargs='+')
     args = parser.parse_args()
     app = QApplication(['core-vault-shred'])
-    app.setStyle('Fusion')
+    configure_application(app)
     app.setFont(QFont('DejaVu Sans', 10))
     lock_fd = None
     preparation = None

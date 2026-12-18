@@ -45,7 +45,7 @@ def patch_tree(root, product='vault'):
         '    lst << Calamares::job_ptr(new CoreReservedSpaceJob());\n    lst << Calamares::job_ptr( new FillGlobalStorageJob( config, devices, m_bootLoaderInstallPath ) );', 'prepare only reviewed reservations')
     s+=read('PlanMethods.cpp.inc');path.write_text(s)
     path=root/'src/modules/partition/gui/ChoicePage.cpp';s=path.read_text()
-    s=s.replace('m_drivesCombo = new QComboBox( this );','m_drivesCombo = new QComboBox( this );\n    m_drivesCombo->setObjectName(QStringLiteral("coreInstallDrive"));')
+    s=s.replace('m_drivesCombo = new QComboBox( this );','m_drivesCombo = new QComboBox( this );\n    m_drivesCombo->setObjectName(QStringLiteral("coreInstallDrive"));\n    m_drivesCombo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);')
     s=s.replace('CORE_OFFLINE_INTEGRATION: whole-disk erase is the only supported install operation.',
         'CORE_OFFLINE_INTEGRATION: offer whole-disk installation and guarded manual partitioning.')
     s=s.replace('Select one internal drive. The selected drive will be completely erased and dedicated to Bitcoin Core Vault.',

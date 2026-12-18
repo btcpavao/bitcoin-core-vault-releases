@@ -24,7 +24,7 @@ STATE_DIR = Path('/var/lib/core-vault-device-settings')
 STATE_FILE = 'preferences.json'
 RAM_HOME = Path('/run/core-vault/home')
 LIMIT = 131072
-COMPONENTS = frozenset(('layout', 'input', 'pointer', 'display', 'timezone'))
+COMPONENTS = frozenset(('layout', 'input', 'pointer', 'display', 'timezone', 'appearance'))
 
 
 class DeviceStateError(ValueError):
@@ -131,7 +131,7 @@ def _display():
 
 def _bounded_component(name, value):
     # Match the exact format written into RAM and each existing loader limit.
-    limits = {'layout': 4096, 'input': 32768, 'pointer': 8192, 'display': 32768}
+    limits = {'layout': 4096, 'input': 32768, 'pointer': 8192, 'display': 32768, 'appearance': 4096}
     raw = (json.dumps(value, sort_keys=True, indent=2) + '\n').encode()
     require(len(raw) <= limits[name],
             'There are too many device preferences to save. Please reduce the saved device list.')
@@ -152,6 +152,12 @@ def validate_component(name, value):
         profile = _display().validate_profile(value)
         require(profile['product'] == 'vault', 'The saved display profile must belong to Vault.')
         return _bounded_component(name, profile)
+    if name == 'appearance':
+        require(isinstance(value, dict) and set(value) == {'schema', 'theme'}
+                and type(value['schema']) is int and value['schema'] == 1
+                and value['theme'] in ('dark', 'light'),
+                'Please choose a supported appearance theme.')
+        return _bounded_component(name, {'schema': 1, 'theme': value['theme']})
     try:
         # The root store and boot restore must accept the same named zones.
         importlib.import_module('vault_time').zone_file(value)
@@ -308,6 +314,7 @@ def restore_at_boot():
         'input': '.config/bitcoin-core-vault/input.json',
         'pointer': '.config/bitcoin-core-vault/pointer.json',
         'display': '.config/core-desktop/display.json',
+        'appearance': '.config/bitcoin-core-vault/appearance.json',
     }
     for name, relative in destinations.items():
         if name in data and data[name] is not None:

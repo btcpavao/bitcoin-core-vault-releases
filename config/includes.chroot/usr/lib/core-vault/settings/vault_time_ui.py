@@ -5,7 +5,7 @@ import subprocess
 from PySide6.QtCore import Qt, QDate, QTime, QDateTime, QTimeZone, QTimer, Slot
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QDateTimeEdit, QDialog,
     QHBoxLayout, QLabel, QPushButton, QVBoxLayout)
-from vault_settings import STYLE, Job
+from vault_settings import app_stylesheet, STYLE, Job
 from vault_time import TimeError, snapshot, validate_request, zone, zone_names
 from vault_device_state import installed_mode
 
@@ -13,7 +13,7 @@ from vault_device_state import installed_mode
 class VaultDateTimeDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('Date & Time'); self.setStyleSheet(STYLE)
+        self.setWindowTitle('Date & Time'); self.setStyleSheet(app_stylesheet())
         self.resize(660, 560); self.job = None; self.installed = installed_mode()
         box = QVBoxLayout(self); box.setContentsMargins(24, 20, 24, 20)
         heading = QLabel('Date & Time'); heading.setObjectName('Title'); box.addWidget(heading)
@@ -50,7 +50,7 @@ class VaultDateTimeDialog(QDialog):
         box.addWidget(self.feedback); box.addStretch(1)
         row = QHBoxLayout(); self.back = QPushButton('Back to Settings')
         self.back.clicked.connect(self.reject); row.addWidget(self.back); row.addStretch(1)
-        self.apply = QPushButton('Apply time zone'); self.apply.clicked.connect(self.save); row.addWidget(self.apply)
+        self.apply = QPushButton('Apply time zone'); self.apply.setObjectName('PrimaryButton'); self.apply.clicked.connect(self.save); row.addWidget(self.apply)
         box.addLayout(row)
         self.timezone.currentTextChanged.connect(self.selection_changed)
         self.change_clock.toggled.connect(self.manual_changed)

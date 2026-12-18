@@ -22,7 +22,7 @@ def main():
     from core_display_settings import DisplaySettingsDialog, configure_application
     app = QApplication(sys.argv)
     app.setApplicationName('Display Settings')
-    configure_application(app)
+    configure_application(app, args.product)
     dialog = DisplaySettingsDialog(product=args.product)
     dialog.show()
     return app.exec()

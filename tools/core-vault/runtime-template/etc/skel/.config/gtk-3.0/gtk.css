@@ -1,2 +1,16 @@
 /* VAULT_WIDE_FILE_PLACES_V1: same readable Places width as Node. */
 placessidebar { min-width: 300px; }
+
+entry:focus,
+spinbutton:focus,
+combobox button:focus,
+button:focus {
+    outline-color: #f7931a;
+}
+
+row:selected,
+treeview.view:selected,
+iconview.view:selected {
+    background-color: #26140c;
+    color: #ffd9b3;
+}

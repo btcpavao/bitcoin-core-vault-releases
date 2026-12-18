@@ -27,8 +27,8 @@ def run(product, branding, artifacts):
         raise RuntimeError('Qt Widgets development files are required.')
     source = (root / 'shared/PartitionPage.cpp').read_text()
     helper = between(source, 'static void preparePartitionDialog(', 'static bool espCandidate(')
-    edit = between(source, '    QDialog dialog(this); dialog.setObjectName(QStringLiteral("corePartitionEditDialog"))',
-                   '    if(dialog.exec()==QDialog::Accepted && format->isChecked()) setRoot(p);')
+    edit = between(source, '        QDialog dialog(this); dialog.setObjectName(QStringLiteral("corePartitionEditDialog"))',
+                   '        formatRoot=dialog.exec()==QDialog::Accepted && format->isChecked();')
     create = between(source, '    QDialog dialog(this); dialog.setObjectName(QStringLiteral("coreCreateLayoutDialog"))',
                      '    if(dialog.exec()!=QDialog::Accepted) return;')
     review = (root / 'shared/Review.cpp.inc').read_text()
@@ -103,16 +103,33 @@ UI_EDIT_BODY
         require(buttons->button(QDialogButtonBox::Ok)->isEnabled(),"Format consent does not enable confirmation");
         checkEditor(dialog,*form); capture(dialog,"edit"); dialog.close();
     }
-    void checkCreate() {
-        const qint64 availableMiB=96767; const bool hasEsp=true;
+    void checkCreate(const QString& scenario,bool efi,bool mbr,bool hasBoot,bool logical=false,int primarySlots=4) {
+        const qint64 spanMiB=96767;
+        const qint64 bootMiB=hasBoot?0:(efi?512:2);
+        const qint64 availableMiB=spanMiB-bootMiB-(logical?1:0);
 UI_CREATE_BODY
+        dialog.show(); QApplication::processEvents();
         require(!other->isEnabled(),"Reservation starts enabled without consent");
-        reserve->setChecked(true); other->setValue(32); root->setValue(60);
-        require(other->isEnabled() && buttons->button(QDialogButtonBox::Ok)->isEnabled(),"Valid 60+32 GiB layout is rejected");
-        root->setValue(94);
-        require(!buttons->button(QDialogButtonBox::Ok)->isEnabled(),"Oversized layout can be confirmed");
-        root->setValue(60);
-        checkEditor(dialog,*form); capture(dialog,"create"); dialog.close();
+        const bool reservationAllowed=!(mbr && !logical && primarySlots<2);
+        require(reserve->isEnabled()==reservationAllowed,"MBR primary-slot reservation rule is inaccurate");
+        require(buttons->button(QDialogButtonBox::Ok)->isEnabled(),"Valid root-only layout is rejected");
+        if(reservationAllowed) {
+            reserve->setChecked(true); other->setValue(32); root->setValue(60);
+            require(other->isEnabled() && buttons->button(QDialogButtonBox::Ok)->isEnabled(),"Valid 60+32 GiB layout is rejected");
+            root->setValue(94);
+            require(!buttons->button(QDialogButtonBox::Ok)->isEnabled(),"Oversized layout can be confirmed");
+            root->setValue(60);
+            const qint64 remaining=spanMiB-bootMiB-92*1024-(logical?1:0);
+            require(status->text().contains(QStringLiteral("Remaining unallocated: %1 MiB.").arg(remaining)),"Remaining space omits boot or logical-partition overhead");
+        } else {
+            require(!reserve->toolTip().isEmpty(),"Disabled reservation has no primary-slot explanation");
+            require(!reserve->isChecked() && !other->isEnabled(),"Unavailable reservation is selected");
+        }
+        const QString bootText=efi?(hasBoot?QStringLiteral("reuse EFI without formatting"):QStringLiteral("create 512 MiB EFI"))
+            :mbr?QStringLiteral("Legacy BIOS; replace disk bootloader")
+            :hasBoot?QStringLiteral("reuse BIOS boot partition"):QStringLiteral("create 2 MiB BIOS boot partition");
+        require(status->text().contains(bootText),"Firmware-specific boot explanation is inaccurate");
+        checkEditor(dialog,*form); capture(dialog,QStringLiteral("create-")+scenario); dialog.close();
     }
 };
 struct FakeCore {
@@ -140,6 +157,7 @@ static void checkReview() {
     core.plan={{"target","/dev/vda"},{"mode","erase"},
         {"expected",QJsonObject{{"model","QEMU <fixture>"},{"size",64.0*GiB}}}};
     for(bool efi:{false,true}) {
+        core.plan["firmware"]=efi?"efi":"bios";
         QJsonArray parts;
         if(efi) parts.append(partition("/dev/vda1","/boot/efi",true,true,.5));
         if(isNode) parts.append(partition("/dev/vda2","/boot",true,true,1));
@@ -153,6 +171,7 @@ static void checkReview() {
         require(text.contains("Format ext4; install Bitcoin Core"),"Root formatting action missing");
     }
     core.plan["mode"]="advanced";
+    core.plan["firmware"]="efi";
     core.plan["disks"]=QJsonArray{QJsonObject{{"path","/dev/vda"},{"partitions",QJsonArray{
         partition("/dev/vda1","/boot/efi",false,false,.5),
         partition("/dev/vda2","",false,false,1),
@@ -194,7 +213,14 @@ int main(int argc,char** argv) {
     checkReview();
     for(const QSize size:{QSize(800,600),QSize(1280,800)}) {
         testScreen=size; EditorProbe parent; parent.resize(size); parent.show(); QApplication::processEvents();
-        parent.checkCreate(); parent.checkEdit(); parent.close();
+        parent.checkCreate("uefi-reuse",true,false,true);
+        parent.checkCreate("uefi-new",true,false,false);
+        parent.checkCreate("bios-gpt-reuse",false,false,true);
+        parent.checkCreate("bios-gpt-new",false,false,false);
+        parent.checkCreate("bios-mbr-primary",false,true,true,false,2);
+        parent.checkCreate("bios-mbr-one-slot",false,true,true,false,1);
+        parent.checkCreate("bios-mbr-logical",false,true,true,true,0);
+        parent.checkEdit(); parent.close();
         std::cout<<"PASS actual native editor controls/geometry "<<size.width()<<"x"<<size.height()<<std::endl;
     }
     checkChoices(); std::cout<<"PASS native Review boot/EFI/root/reservation semantics and visible method indicators"<<std::endl;

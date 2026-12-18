@@ -2,6 +2,7 @@
 """Shared Qt passphrase controls. Secrets never leave the current process."""
 from pathlib import Path
 import os
+import sys
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog,
@@ -10,35 +11,23 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFil
 from destinations import backup_output_path, destination_directory, mounted_usb_volumes, recovery_destination
 from layered_backend import MAX_LAYERS
 
-STYLE = """
-QDialog, QScrollArea, QWidget#layers { background:#111111; color:#f2f2f2; }
-QScrollArea { border:0; }
-QLabel { color:#f2f2f2; background:transparent; }
-QLabel#heading { font-size:22px; font-weight:600; }
-QLabel#note, QLabel#status { color:#c5c5c5; }
-QLineEdit, QComboBox { color:white; background:#202020; border:1px solid #626262;
- border-radius:5px; padding:9px; min-height:22px; selection-background-color:#2468a2; }
-QLineEdit:focus { border:2px solid #589ddd; padding:8px; }
-QComboBox { combobox-popup:0; padding:9px 34px 9px 11px; }
-QComboBox:hover { border-color:#a0a0a0; }
-QComboBox:focus, QComboBox:on { border:2px solid #589ddd; padding:8px 33px 8px 10px; }
-QComboBox::drop-down { subcontrol-origin:border; width:34px; border:0; background:transparent; }
-QComboBox::down-arrow { image:none; width:0px; height:0px; }
-QComboBoxPrivateContainer { background:#202020; border:0; padding:0; }
-QComboBox QAbstractItemView { color:#f2f2f2; background:#202020; border:1px solid #626262;
- padding:3px; outline:0; selection-color:white; selection-background-color:#2468a2; }
-QComboBox QAbstractItemView::item { min-height:30px; padding:0 8px; color:#f2f2f2; background:#202020; }
-QComboBox QAbstractItemView::item:hover { background:#383838; }
-QComboBox QAbstractItemView::item:selected { color:white; background:#2468a2; }
-QCheckBox { color:#f2f2f2; spacing:8px; padding:5px 0; }
-QCheckBox::indicator { width:18px; height:18px; }
-QPushButton { color:#eee; background:#242424; border:1px solid #626262;
- border-radius:6px; padding:9px 14px; }
-QPushButton:hover { border-color:#a0a0a0; }
-QPushButton:focus { border:2px solid #8fbee8; padding:8px 13px; }
-QPushButton#create { background:#2169a8; border-color:#438fcf; color:white; }
-QPushButton:disabled, QPushButton#create:disabled { background:#262626; color:#888; border-color:#424242; }
-"""
+
+def _load_theme():
+    here = Path(__file__).resolve()
+    candidates = [Path('/usr/lib/core-vault')]
+    if len(here.parents) > 4:
+        candidates.append(here.parents[4] / 'config/includes.chroot/usr/lib/core-vault')
+    for folder in candidates:
+        if (folder / 'theme.py').is_file():
+            if str(folder) not in sys.path:
+                sys.path.insert(0, str(folder))
+            import theme
+            return theme
+    raise RuntimeError('Vault theme module is unavailable.')
+
+
+_THEME = _load_theme()
+STYLE = _THEME.app_stylesheet('dark')
 
 def label(text, name=None):
     result = QLabel(str(text))
@@ -84,7 +73,7 @@ class DestinationList(QComboBox):
         painter.translate(arrow.center())
         if self.view().isVisible():
             painter.scale(1, -1)
-        painter.setPen(QPen(QColor('#e8e8e8'), 2, Qt.PenStyle.SolidLine,
+        painter.setPen(QPen(QColor(_THEME.palette()['text']), 2, Qt.PenStyle.SolidLine,
                             Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         chevron = QPainterPath()
         chevron.moveTo(-5, -2)
@@ -164,7 +153,7 @@ class PassphraseDialog(QDialog):
         self.destination_error = ''
         self.rows = []
         self.setWindowTitle('Decrypt Encrypted Backup' if recovery else 'Create Encrypted Backup')
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(_THEME.app_stylesheet())
         self.resize(680, 690)
         screen = QApplication.primaryScreen()
         if screen:
@@ -446,7 +435,7 @@ _APPLICATION = None
 def ensure_app():
     global _APPLICATION
     _APPLICATION = QApplication.instance() or _APPLICATION or QApplication(['core-vault-backup'])
-    _APPLICATION.setStyle('Fusion')
+    _THEME.configure_application(_APPLICATION)
     _APPLICATION.setFont(QFont('DejaVu Sans', 10))
     return _APPLICATION
 

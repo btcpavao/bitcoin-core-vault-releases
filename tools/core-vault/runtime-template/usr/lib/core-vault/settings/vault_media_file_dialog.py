@@ -5,6 +5,7 @@ permissions. No formatting or raw writes. Callers retain their path and RAM
 recovery checks; browsing media never changes the decryption destination.
 """
 from pathlib import Path
+import sys
 from PySide6.QtCore import Qt, QProcess, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QFileDialog, QDialog, QWidget, QVBoxLayout,
@@ -13,10 +14,25 @@ from vault_usb_destinations import (LSBLK, LSBLK_ARGS, UDISKS, parse_lsblk,
     safe_mount, is_selected_drive, DriveError)
 
 
+def _apply_theme_stylesheet(widget):
+    candidates = [Path('/usr/lib/core-vault'), Path(__file__).resolve().parents[1]]
+    for folder in candidates:
+        if (folder / 'theme.py').is_file():
+            if str(folder) not in sys.path:
+                sys.path.insert(0, str(folder))
+            try:
+                from theme import app_stylesheet
+                widget.setStyleSheet(app_stylesheet())
+            except ImportError:
+                pass
+            break
+
+
 class MediaFileDialog(QFileDialog):
     def __init__(self, parent=None, title='Choose file', initial='', *, saving=False,
                  name_filter='All files (*)', autostart=True, directory=False, writable=False):
         super().__init__(parent, title)
+        _apply_theme_stylesheet(self)
         self.setOption(QFileDialog.DontUseNativeDialog, True)
         self.setAcceptMode(QFileDialog.AcceptSave if saving else QFileDialog.AcceptOpen)
         if directory and saving:

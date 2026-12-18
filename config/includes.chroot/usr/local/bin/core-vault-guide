@@ -1,62 +1,33 @@
 #!/usr/bin/python3
-"""Offline custody guide for Bitcoin Core Vault."""
+"""Offline custody guide for Bitcoin Core Vault with structured cards, diagrams, and live search."""
 from __future__ import annotations
 
-import sys
-from html import escape
+from html import unescape
+import os
 from pathlib import Path
-from PySide6.QtCore import Qt, QTimer, QUrl, QEvent, QSize, QRect
-from PySide6.QtGui import QFont, QTextOption, QTextDocument, QTextTable, QIcon, QFontMetrics
+import re
+import subprocess
+import sys
+
+from PySide6.QtCore import QEvent, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QFont, QFontMetrics, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QComboBox, QHBoxLayout, QLabel, QListWidget, QPushButton, QTextBrowser, QVBoxLayout, QWidget, QStyle
+    QApplication, QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout,
+    QLabel, QLineEdit, QListWidget, QPushButton, QScrollArea, QSizePolicy,
+    QStyle, QVBoxLayout, QWidget,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/core-vault'))
-from guide_visuals import VISUALS, render_visual, render_comparison
+from guide_cards import CHAPTER_META, parse_section_blocks, tone_colors, vector_icon, vector_pixmap
+from guide_content import SECTIONS
+from guide_visuals import VISUALS, render_comparison, render_visual
+from theme import app_stylesheet, configure_application, guide_document_style, load_theme, palette
 
-STYLE = '''
-QWidget { background: #0b0b0b; color: #f2f2f2; }
-QListWidget { background: #121212; border: 1px solid #333; border-radius: 8px; padding: 6px; }
-QListWidget::item { padding: 10px 8px; }
-QListWidget::item:selected { background: #2a2a2a; color: white; }
-QTextBrowser { background: #111; border: 1px solid #333; border-radius: 8px; padding: 20px; }
-QLabel#Title { font-size: 30px; font-weight: 700; }
-QLabel#Subtitle { color: #aaa; }
-QPushButton, QComboBox { background:#202020; color:#f2f2f2; border:1px solid #666; border-radius:6px; padding:8px 14px; }
-QPushButton:checked { background:#24394a; border:2px solid #8ecbff; padding:7px 13px; }
-QPushButton:focus, QComboBox:focus { border:2px solid #f2f2f2; padding:7px 13px; }
-QPushButton:hover { background:#2c2c2c; }
-QComboBox { combobox-popup:0; selection-background-color:#343434; selection-color:#fff; }
-QComboBox QAbstractItemView {
-    background:#121212; color:#fff; border:1px solid #4a4a4a;
-    border-radius:0px; padding:4px; outline:0;
-    selection-background-color:#343434; selection-color:#fff;
-}
-QComboBox QAbstractItemView::item:selected { background:#343434; color:#fff; }
-QComboBoxPrivateContainer { background:#121212; border:1px solid #4a4a4a; padding:0px; }
-
-'''
-
-
-# Reading sizes are explicit so the desktop's compact UI font cannot shrink prose.
+STYLE = app_stylesheet('dark')
 BODY_FONT = QFont('DejaVu Sans', 14)
 UI_FONT = QFont('DejaVu Sans', 13)
-DOCUMENT_STYLE = '''
-h2 { font-size:22pt; font-weight:700; margin-top:0; margin-bottom:24px; }
-h3 { font-size:17pt; font-weight:700; margin-top:32px; margin-bottom:14px; }
-p, li { line-height:150%; }
-p { margin-top:0; margin-bottom:20px; }
-ol, ul { margin-top:8px; margin-bottom:24px; }
-li { margin-bottom:10px; }
-pre { font-family:'DejaVu Sans Mono'; font-size:13pt; white-space:pre-wrap; }
-th, td { padding:9px; }
-'''
+DOCUMENT_STYLE = guide_document_style('dark')
 
-from guide_content import SECTIONS
-
-
-# Same chapter treatment as Node Guide. Shared artwork keeps its upstream
-# license; application chapters use the same installed theme icons as Home.
 ASSETS = Path(__file__).resolve().parents[2] / 'share/core-vault'
 SECTION_ICONS = {
     'Start here: Vault & Node': ('bitcoin-ui.png', (), QStyle.SP_ComputerIcon),
@@ -82,10 +53,44 @@ SECTION_ICONS = {
     'Watch-Only Wallet in Bitcoin Core': ('bitcoin-ui.png', (), QStyle.SP_ComputerIcon),
 }
 
+_STRIP_TAGS = re.compile(r'<[^>]+>')
+
+
+def _plain(html_text: str) -> str:
+    return unescape(_STRIP_TAGS.sub('', html_text))
+
+
+def _chapter_search_blob(section: str, html_source: str) -> str:
+    meta = CHAPTER_META[section]
+    glance = ' '.join(f'{t} {b}' for _, t, b in meta['glance'])
+    vis_title, vis_desc = VISUALS[section][1], VISUALS[section][2]
+    return f"{meta['num']} {section} {meta['group']} {meta['hero_title']} {meta['hero_body']} {glance} {vis_title} {vis_desc} {_plain(html_source)}".lower()
+
+
+def _guide_extra_css(mode: str) -> str:
+    p = palette(mode)
+    sel_bg = '#1b1610' if mode != 'light' else '#fff6ed'
+    return f"""
+QListWidget#GuideNav, QListWidget#GuideNav:focus {{
+    background:{p['card']}; color:{p['text']}; border:1px solid {p['card_border']};
+    border-radius:9px; padding:6px; outline:0;
+}}
+QListWidget#GuideNav::item {{
+    padding:7px 8px; margin:1px 0; border-radius:7px; border:1px solid transparent;
+}}
+QListWidget#GuideNav::item:hover {{
+    background:{p['card_hover']};
+}}
+QListWidget#GuideNav::item:selected {{
+    background:{sel_bg}; border:1px solid {p['accent']}; color:{p['text']}; font-weight:700;
+}}
+QScrollArea#GuideReader {{
+    background:{p['window']}; border:1px solid {p['card_border']}; border-radius:9px;
+}}
+"""
+
 
 def configure_icon_theme():
-    # Match Home/Node application icons even when a minimal Qt platform theme
-    # supplies no filesystem search paths (for example offscreen previews).
     paths = [str(ASSETS.parent / 'icons'), '/usr/share/icons', '/usr/local/share/icons',
              *QIcon.themeSearchPaths()]
     QIcon.setThemeSearchPaths(list(dict.fromkeys(paths)))
@@ -93,94 +98,102 @@ def configure_icon_theme():
     QIcon.setFallbackThemeName('hicolor')
 
 
-def chapter_icon(section, style):
-    if section in ('KeePassXC', 'Generate a passphrase'):
-        for path in (Path('/opt/keepassxc/current/upstream-icon.png'),
-                     ASSETS.parent / 'icons/hicolor/256x256/apps/keepassxc.png'):
-            if path.is_file():
-                return QIcon(str(path))
-    bundled, names, fallback = SECTION_ICONS[section]
-    if bundled:
-        icon = QIcon(str(ASSETS / bundled))
-        if not icon.isNull():
-            return icon
-    for name in names:
-        icon = QIcon.fromTheme(name)
-        if not icon.isNull():
-            return icon
-    return style.standardIcon(fallback)
-
-
 class Guide(QWidget):
-    def __init__(self):
-        super().__init__()
+    def __init__(self, parent=None):
+        super().__init__(parent)
         configure_icon_theme()
         self.setWindowTitle('Vault Guide')
         self.setWindowIcon(QIcon(str(ASSETS / 'bitcoin-ui.png')))
         self.resize(1180, 760)
-        self.setStyleSheet(STYLE)
+        self.theme_mode = load_theme()
+        self.setStyleSheet(app_stylesheet(self.theme_mode) + _guide_extra_css(self.theme_mode))
         self.layer_count = 1
         self.render_key = None
+        self.current_svg = ''
+        self.current_description = ''
+        self._sections = list(SECTIONS)
+        self._search_blobs = {
+            section: _chapter_search_blob(section, SECTIONS[section]) for section in self._sections
+        }
         self._render_timer = QTimer(self)
         self._render_timer.setSingleShot(True)
         self._render_timer.timeout.connect(self.render_section)
+
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(20, 16, 20, 20)
+        outer.setContentsMargins(20, 16, 20, 16)
         outer.setSpacing(10)
+
+        header = QHBoxLayout()
+        header.setSpacing(12)
+        title_col = QVBoxLayout()
+        title_col.setContentsMargins(0, 0, 0, 0)
+        title_col.setSpacing(4)
+        title_row = QHBoxLayout()
+        title_row.setSpacing(10)
         title = QLabel('Vault Guide')
         title.setObjectName('Title')
-        outer.addWidget(title)
-        sub = QLabel('Create and back up your wallet, connect its public copy to Node, then receive and sign.')
+        title_row.addWidget(title)
+        self.chapter_badge = QLabel('')
+        title_row.addWidget(self.chapter_badge, 0, Qt.AlignVCenter)
+        title_row.addStretch(1)
+        title_col.addLayout(title_row)
+        sub = QLabel('Create and back up your wallet offline, pair watch-only with Node, then receive and sign safely.')
         sub.setObjectName('Subtitle')
         sub.setFont(UI_FONT)
         sub.setWordWrap(True)
-        outer.addWidget(sub)
+        title_col.addWidget(sub)
+        header.addLayout(title_col, 1)
+
+        self.search = QLineEdit()
+        self.search.setAccessibleName('Search guide')
+        self.search.setPlaceholderText('Search guide (e.g. GPG, PSBT, Brasero)…')
+        self.search.setClearButtonEnabled(True)
+        self.search.setMinimumWidth(180)
+        self.search.setMaximumWidth(290)
+        self.search.textChanged.connect(self.filter_chapters)
+        header.addWidget(self.search, 0, Qt.AlignVCenter)
+        outer.addLayout(header)
+
         self.section_picker = QComboBox()
         self.section_picker.setFont(UI_FONT)
         self.section_picker.setAccessibleName('Guide chapter')
-        self.section_picker.addItems(list(SECTIONS))
+        for section in self._sections:
+            meta = CHAPTER_META[section]
+            self.section_picker.addItem(f"{meta['num']}  {section}", section)
         self.section_picker.hide()
         outer.addWidget(self.section_picker)
+
         body = QHBoxLayout()
-        body.setSpacing(16)
+        body.setSpacing(14)
+
         self.nav = QListWidget()
+        self.nav.setObjectName('GuideNav')
         self.nav.setFont(UI_FONT)
-        self.nav.setFixedWidth(320)
-        self.nav.setWordWrap(True)
+        self.nav.setFixedWidth(310)
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.nav.setTextElideMode(Qt.ElideNone)
-        self.nav.viewport().installEventFilter(self)
+        self.nav.setTextElideMode(Qt.ElideRight)
+        self.nav.setWordWrap(True)
         self.nav.setAccessibleName('Guide chapters')
-        self.nav.addItems(list(SECTIONS))
-        self.nav.setIconSize(QSize(26, 26))
-        self.section_picker.setIconSize(QSize(26, 26))
-        for row, section in enumerate(SECTIONS):
-            icon = chapter_icon(section, self.style())
-            self.nav.item(row).setIcon(icon)
-            self.section_picker.setItemIcon(row, icon)
-        self.viewer = QTextBrowser()
-        self.viewer.setAccessibleName('Guide chapter and illustration description')
-        self.viewer.viewport().installEventFilter(self)
-        self.viewer.setSearchPaths([str(ASSETS)])
-        self.viewer.setOpenExternalLinks(False)
-        self.viewer.setOpenLinks(False)
-        self.viewer.setFont(BODY_FONT)
-        self.viewer.document().setDefaultFont(BODY_FONT)
-        self.viewer.document().setDefaultStyleSheet(DOCUMENT_STYLE)
-        self.viewer.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        self.nav.setIconSize(QSize(18, 18))
+        for section in self._sections:
+            meta = CHAPTER_META[section]
+            self.nav.addItem(f"{meta['num']}  {section}")
+        self._refresh_nav_icons()
+        self.nav.viewport().installEventFilter(self)
+
         self.demo = QWidget()
         demo_layout = QHBoxLayout(self.demo)
         demo_layout.setContentsMargins(0, 0, 0, 0)
-        demo_layout.setSpacing(12)
-        label = QLabel('GPG layers in your plan:')
-        label.setFont(UI_FONT)
-        demo_layout.addWidget(label)
+        demo_layout.setSpacing(10)
+        demo_label = QLabel('GPG layers in your plan:')
+        demo_label.setFont(UI_FONT)
+        demo_layout.addWidget(demo_label)
         self.layer_buttons = QButtonGroup(self)
         for count in (1, 2, 3):
             button = QPushButton('%d layer%s' % (count, '' if count == 1 else 's'))
             button.setCheckable(True)
             button.setChecked(count == 1)
-            button.setMinimumHeight(40)
+            button.setMinimumHeight(36)
             button.setFont(UI_FONT)
             button.setAccessibleName('Illustrate %d GPG layer%s' % (count, '' if count == 1 else 's'))
             button.setToolTip('Show the file, GPG secrets and Core secret required by this plan. Illustration only; no encryption is performed.')
@@ -189,32 +202,116 @@ class Guide(QWidget):
         demo_layout.addStretch(1)
         self.layer_buttons.idClicked.connect(self.choose_layers)
         self.demo.hide()
+
+        self.viewer = QScrollArea()
+        self.viewer.setObjectName('GuideReader')
+        self.viewer.setWidgetResizable(True)
+        self.viewer.setFrameShape(QFrame.NoFrame)
+        self.viewer.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.viewer.setAccessibleName('Guide chapter and illustration description')
+        self.viewer.viewport().installEventFilter(self)
+        self._reader_host = QWidget()
+        self._reader_host.setStyleSheet('background:transparent;')
+        self.viewer.setWidget(self._reader_host)
+
         reader = QVBoxLayout()
-        reader.setSpacing(12)
+        reader.setSpacing(10)
         reader.addWidget(self.demo)
         reader.addWidget(self.viewer, 1)
+
         body.addWidget(self.nav)
         body.addLayout(reader, 1)
         outer.addLayout(body, 1)
-        self.nav.currentRowChanged.connect(self.select_section)
-        self.section_picker.currentIndexChanged.connect(self.nav.setCurrentRow)
-        close = QPushButton('Close')
-        close.setFont(UI_FONT)
-        close.clicked.connect(self.close)
-        outer.addWidget(close, alignment=Qt.AlignRight)
-        self.nav.setCurrentRow(0)
 
-    def select_section(self, row):
+        footer = QHBoxLayout()
+        footer.setSpacing(8)
+        self.prev_button = QPushButton('← Previous')
+        self.prev_button.setAutoDefault(False)
+        self.prev_button.clicked.connect(lambda: self._step_chapter(-1))
+        self.next_button = QPushButton('Next →')
+        self.next_button.setAutoDefault(False)
+        self.next_button.clicked.connect(lambda: self._step_chapter(1))
+        footer.addWidget(self.prev_button)
+        footer.addWidget(self.next_button)
+        footer.addStretch(1)
+        self.close_button = QPushButton('Close')
+        self.close_button.setObjectName('PrimaryButton')
+        self.close_button.setFont(UI_FONT)
+        self.close_button.clicked.connect(self.close)
+        footer.addWidget(self.close_button)
+        outer.addLayout(footer)
+
+        self.nav.currentRowChanged.connect(self.select_section)
+        self.section_picker.currentIndexChanged.connect(self._picker_changed)
+        self.nav.setCurrentRow(0)
+        self.render_section()
+
+        self._theme_timer = QTimer(self)
+        self._theme_timer.setInterval(1500)
+        self._theme_timer.timeout.connect(self._poll_theme)
+        self._theme_timer.start()
+
+    def _poll_theme(self):
+        current = load_theme()
+        if current != self.theme_mode:
+            self.reload_theme(current)
+
+    def _refresh_nav_icons(self):
+        p = palette(self.theme_mode)
+        current = self.nav.currentRow()
+        for row, section in enumerate(self._sections):
+            meta = CHAPTER_META[section]
+            color = p['accent'] if row == current else p['muted']
+            ico = vector_icon(meta['icon'], color, 16)
+            item = self.nav.item(row)
+            if item is not None:
+                item.setIcon(ico)
+            self.section_picker.setItemIcon(row, ico)
+
+    def _picker_changed(self, row: int):
+        if 0 <= row < self.nav.count() and self.nav.currentRow() != row:
+            self.nav.setCurrentRow(row)
+
+    def _step_chapter(self, delta: int):
+        row = self.nav.currentRow() + delta
+        while 0 <= row < self.nav.count():
+            if not self.nav.item(row).isHidden():
+                self.nav.setCurrentRow(row)
+                return
+            row += delta
+
+    def filter_chapters(self, text: str):
+        query = text.strip().lower()
+        first_match = None
+        for row, section in enumerate(self._sections):
+            matches = not query or query in self._search_blobs[section]
+            item = self.nav.item(row)
+            if item is not None:
+                item.setHidden(not matches)
+            if matches and first_match is None:
+                first_match = row
+        cur = self.nav.currentRow()
+        if (cur < 0 or self.nav.item(cur).isHidden()) and first_match is not None:
+            self.nav.setCurrentRow(first_match)
+        self.fit_chapter_labels()
+        self._update_footer_nav()
+
+    def select_section(self, row: int):
         if row < 0:
             return
-        self.section_picker.setCurrentIndex(row)
-        self.demo.setVisible(list(SECTIONS)[row] == 'Backup components & storage')
-        self._render_timer.start(0)
+        if self.section_picker.currentIndex() != row:
+            self.section_picker.blockSignals(True)
+            self.section_picker.setCurrentIndex(row)
+            self.section_picker.blockSignals(False)
+        self.demo.setVisible(self._sections[row] == 'Backup components & storage')
+        self._refresh_nav_icons()
+        self.render_key = None
+        self.render_section()
 
-    def choose_layers(self, count):
+    def choose_layers(self, count: int):
         self.layer_count = count
-        self.viewer.verticalScrollBar().setValue(0)
-        self._render_timer.start(0)
+        self.render_key = None
+        self.render_section()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -222,80 +319,345 @@ class Guide(QWidget):
             compact = self.width() < 1000
             self.nav.setVisible(not compact)
             self.section_picker.setVisible(compact)
-            self._render_timer.start(40)
+            self._render_timer.start(25)
+
+    def eventFilter(self, watched, event):
+        if watched in (self.viewer.viewport(), self.nav.viewport()) and event.type() == QEvent.Type.Resize:
+            self._render_timer.start(25)
+        return super().eventFilter(watched, event)
 
     def fit_chapter_labels(self):
-        # Adding the shared Node icons reduces the text column. Constrain each
-        # item to the real viewport and measure wrapped labels instead of letting
-        # the longest label create a hidden horizontal scroll range.
-        width = self.nav.viewport().width()
+        width = max(120, self.nav.viewport().width())
         metrics = QFontMetrics(self.nav.font())
         text_width = max(80, width - self.nav.iconSize().width() - 40)
         for row in range(self.nav.count()):
             item = self.nav.item(row)
             bounds = metrics.boundingRect(QRect(0, 0, text_width, 1000), Qt.TextWordWrap, item.text())
-            size = QSize(width, max(self.nav.iconSize().height(), bounds.height()) + 20)
+            size = QSize(width, max(self.nav.iconSize().height(), bounds.height()) + 16)
             if item.sizeHint() != size:
                 item.setSizeHint(size)
 
-    def eventFilter(self, watched, event):
-        # Reflow when the vertical scrollbar changes the available reading width.
-        if watched in (self.viewer.viewport(), self.nav.viewport()) and event.type() == QEvent.Type.Resize:
-            self._render_timer.start(40)
-        return super().eventFilter(watched, event)
+    def reload_theme(self, mode=None):
+        self.theme_mode = load_theme() if mode is None else mode
+        self.setStyleSheet(app_stylesheet(self.theme_mode) + _guide_extra_css(self.theme_mode))
+        self._refresh_nav_icons()
+        self.render_key = None
+        self.render_section()
+
+    def _update_footer_nav(self):
+        row = max(0, self.nav.currentRow())
+        prev_row = next((i for i in range(row - 1, -1, -1) if not self.nav.item(i).isHidden()), None)
+        next_row = next((i for i in range(row + 1, self.nav.count()) if not self.nav.item(i).isHidden()), None)
+        self.prev_button.setEnabled(prev_row is not None)
+        if prev_row is not None:
+            prev_title = self._sections[prev_row]
+            short_prev = prev_title if len(prev_title) <= 18 else prev_title[:17] + '…'
+            self.prev_button.setText(f'← {short_prev}'.replace('&', '&&'))
+            self.prev_button.setToolTip(prev_title)
+        else:
+            self.prev_button.setText('← Previous')
+            self.prev_button.setToolTip('')
+        self.next_button.setEnabled(next_row is not None)
+        if next_row is not None:
+            next_title = self._sections[next_row]
+            short_next = next_title if len(next_title) <= 22 else next_title[:21] + '…'
+            self.next_button.setText(f'Next: {short_next} →'.replace('&', '&&'))
+            self.next_button.setToolTip(next_title)
+        else:
+            self.next_button.setText('End of guide')
+            self.next_button.setToolTip('')
+
+    def _launch_action(self, command: list[str]):
+        if os.environ.get('QT_QPA_PLATFORM') == 'offscreen':
+            return
+        try:
+            subprocess.Popen(command, start_new_session=True)
+        except OSError:
+            pass
+
+    def _make_rich_label(self, html_or_text: str, *, muted: bool = False, size: int = 13) -> QLabel:
+        lbl = QLabel(html_or_text)
+        lbl.setTextFormat(Qt.RichText)
+        lbl.setWordWrap(True)
+        lbl.setMinimumWidth(0)
+        lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        if muted:
+            lbl.setObjectName('Muted')
+        lbl.setStyleSheet(f'font-size:{size}px;')
+        return lbl
+
+    def _make_diagram_card(self, title: str, description: str, image, max_img_w: int, dpr: float, p: dict[str, str]) -> QFrame:
+        card = QFrame()
+        card.setObjectName('HubCard')
+        card.setMinimumWidth(0)
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(16, 14, 16, 14)
+        cl.setSpacing(10)
+
+        h = QLabel(title)
+        h.setWordWrap(True)
+        h.setMinimumWidth(0)
+        h.setStyleSheet('font-size:15px; font-weight:700;')
+        cl.addWidget(h)
+
+        canvas = QFrame()
+        canvas.setObjectName('GuideDiagramCanvas')
+        canvas.setStyleSheet(
+            f"QFrame#GuideDiagramCanvas {{ background:#111111; border:1px solid {p['divider']}; border-radius:7px; }}"
+        )
+        canvas.setMinimumWidth(0)
+        cvl = QVBoxLayout(canvas)
+        cvl.setContentsMargins(10, 10, 10, 10)
+        pix = QPixmap.fromImage(image)
+        logical_w = pix.width() / max(1.0, pix.devicePixelRatio())
+        if max_img_w > 120 and logical_w > max_img_w:
+            target_h = max(1, round((pix.height() / max(1.0, pix.devicePixelRatio())) * (max_img_w / logical_w)))
+            pix = pix.scaled(int(max_img_w * dpr), int(target_h * dpr),
+                             Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            pix.setDevicePixelRatio(dpr)
+        img_lbl = QLabel()
+        img_lbl.setAlignment(Qt.AlignCenter)
+        img_lbl.setMinimumWidth(0)
+        img_lbl.setPixmap(pix)
+        cvl.addWidget(img_lbl)
+        cl.addWidget(canvas)
+
+        cap = QLabel(description)
+        cap.setTextFormat(Qt.PlainText)
+        cap.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        cap.setWordWrap(True)
+        cap.setMinimumWidth(0)
+        cap.setObjectName('Muted')
+        cap.setStyleSheet('font-size:12px;')
+        cl.addWidget(cap)
+        return card
 
     def render_section(self):
         self.fit_chapter_labels()
         row = self.nav.currentRow()
-        if row < 0:
+        if row < 0 or row >= len(self._sections):
             return
-        section = list(SECTIONS)[row]
-        # Vector commands are rendered at display size and device scale;
-        # labels reflow instead of shrinking when the window gets narrower.
-        available = int(self.viewer.viewport().width() - 2 * self.viewer.document().documentMargin() - 4)
-        width = min(960, max(490, available))
-        key = (section, width, self.layer_count, self.devicePixelRatioF())
+        section = self._sections[row]
+        meta = CHAPTER_META[section]
+        p = palette(self.theme_mode)
+        tc = tone_colors(meta['tone'], self.theme_mode)
+        vp_width = max(360, self.viewer.viewport().width())
+        two_cols = vp_width >= 540
+        max_img_w = max(280, min(880, vp_width - 96))
+        dpr = float(self.devicePixelRatioF())
+        key = (section, two_cols, max_img_w, self.layer_count, dpr, self.theme_mode)
+
+        svg, _w, _h, vis_title, vis_desc, vis_image = render_visual(
+            section, max_img_w, self.layer_count, dpr
+        )
+        self.current_svg = svg
+        self.current_description = vis_desc
+
+        self.chapter_badge.setText(f"Chapter {meta['num']} of {len(self._sections)} · {meta['group']}")
+        self.chapter_badge.setStyleSheet(
+            f"background:{p['card']}; color:{p['muted']}; border:1px solid {p['card_border']};"
+            " border-radius:11px; padding:3px 10px; font-size:11px; font-weight:600;"
+        )
+        self._update_footer_nav()
+
         if key == self.render_key:
             return
-        scroll = self.viewer.verticalScrollBar().value() if self.render_key and self.render_key[0] == section else 0
-        svg, width, height, title, description, image = render_visual(
-            section, width, self.layer_count, self.devicePixelRatioF())
-        resource = QUrl('vault-guide:illustration')
-        self.viewer.document().addResource(QTextDocument.ResourceType.ImageResource, resource, image)
-        source = SECTIONS[section]
-        split = source.index('</h2>') + len('</h2>')
-        figure = ('<h3>' + escape(title) + '</h3>'
-                  '<p style="line-height:100%;margin-bottom:16px"><img src="vault-guide:illustration" width="' + str(width) +
-                  '" height="' + str(height) + '" alt="' + escape(description, quote=True) + '"></p>'
-                  '<p style="color:#c4c4c4;margin-bottom:24px">' + escape(description) + '</p>')
-        content = source[:split] + figure + source[split:]
-        if section == 'How to choose a passphrase':
-            _, cw, ch, comparison_description, comparison = render_comparison(width, self.devicePixelRatioF())
-            self.viewer.document().addResource(QTextDocument.ResourceType.ImageResource,
-                QUrl('vault-guide:comparison'), comparison)
-            heading = '<h3>Multiple GPG layers are not multisig</h3>'
-            comparison_html = ('<p style="line-height:100%;margin-bottom:16px"><img src="vault-guide:comparison" '
-                'width="' + str(cw) + '" height="' + str(ch) + '" alt="' + escape(comparison_description, quote=True) + '"></p>'
-                '<p style="color:#c4c4c4;margin-bottom:24px">' + escape(comparison_description) + '</p>')
-            content = content.replace(heading, heading + comparison_html, 1)
-        self.viewer.setHtml(content)
-        for frame in self.viewer.document().rootFrame().childFrames():
-            if isinstance(frame, QTextTable):
-                table_format = frame.format()
-                table_format.setTopMargin(16)
-                table_format.setBottomMargin(24)
-                frame.setFormat(table_format)
-        self.viewer.verticalScrollBar().setValue(scroll)
         self.render_key = key
-        self.current_svg = svg
-        self.current_description = description
+
+        old_page = self.viewer.takeWidget()
+        if old_page is not None:
+            old_page.hide()
+            old_page.deleteLater()
+
+        page = QWidget()
+        page.setStyleSheet('background:transparent;')
+        self._reader_host = page
+        self._reader_layout = QVBoxLayout(page)
+        self._reader_layout.setContentsMargins(18, 16, 18, 18)
+        self._reader_layout.setSpacing(12)
+
+        # 1. Chapter title + category pill
+        top_row = QHBoxLayout()
+        top_row.setSpacing(10)
+        sec_title = QLabel(section)
+        sec_title.setWordWrap(True)
+        sec_title.setMinimumWidth(0)
+        sec_title.setStyleSheet('font-size:20px; font-weight:700;')
+        top_row.addWidget(sec_title, 1)
+        pill = QLabel(meta['badge'])
+        pill.setStyleSheet(
+            f"background:{tc['bg']}; color:{tc['text']}; border:1px solid {tc['border']};"
+            " border-radius:11px; padding:3px 10px; font-size:11px; font-weight:700;"
+        )
+        top_row.addWidget(pill, 0, Qt.AlignVCenter)
+        self._reader_layout.addLayout(top_row)
+
+        # 2. Hero key-rule banner
+        banner = QFrame()
+        banner.setObjectName('GuideHeroBanner')
+        banner.setStyleSheet(
+            f"QFrame#GuideHeroBanner {{ background:{tc['bg']}; border:2px solid {tc['border']}; border-radius:9px; }}"
+            f"QFrame#GuideHeroBanner QLabel {{ background:transparent; border:none; color:{tc['text']}; }}"
+        )
+        bl = QVBoxLayout(banner)
+        bl.setContentsMargins(16, 13, 16, 13)
+        bl.setSpacing(6)
+        bh = QHBoxLayout()
+        bh.setSpacing(9)
+        bicon = QLabel()
+        bicon.setPixmap(vector_pixmap(meta['icon'], tc['text'], 18))
+        bh.addWidget(bicon, 0, Qt.AlignTop)
+        btitle = QLabel(meta['hero_title'])
+        btitle.setWordWrap(True)
+        btitle.setMinimumWidth(0)
+        btitle.setStyleSheet('font-size:14px; font-weight:700;')
+        bh.addWidget(btitle, 1)
+        bl.addLayout(bh)
+        bbody = QLabel(meta['hero_body'])
+        bbody.setWordWrap(True)
+        bbody.setMinimumWidth(0)
+        bbody.setStyleSheet('font-size:13px;')
+        bl.addWidget(bbody)
+
+        cmd = meta.get('action_command')
+        if meta.get('action_label') and cmd:
+            btn = QPushButton(meta['action_label'])
+            btn.setAutoDefault(False)
+            btn.clicked.connect(lambda _c=False, c=list(cmd): self._launch_action(c))
+            action_row = QHBoxLayout()
+            action_row.addWidget(btn, 0, Qt.AlignLeft)
+            action_row.addStretch(1)
+            bl.addLayout(action_row)
+        self._reader_layout.addWidget(banner)
+
+        # 3. "At a Glance" 4-card grid
+        glance_lbl = QLabel(meta['glance_title'].upper())
+        glance_lbl.setObjectName('Muted')
+        glance_lbl.setWordWrap(True)
+        glance_lbl.setStyleSheet('font-size:11px; font-weight:700;')
+        self._reader_layout.addWidget(glance_lbl)
+
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(10)
+        if two_cols:
+            grid.setColumnStretch(0, 1)
+            grid.setColumnStretch(1, 1)
+        else:
+            grid.setColumnStretch(0, 1)
+        for idx, (g_icon, g_title, g_text) in enumerate(meta['glance']):
+            gcard = QFrame()
+            gcard.setObjectName('HubCard')
+            gcard.setMinimumWidth(0)
+            gl = QVBoxLayout(gcard)
+            gl.setContentsMargins(14, 12, 14, 12)
+            gl.setSpacing(6)
+            gh = QHBoxLayout()
+            gh.setSpacing(8)
+            gico = QLabel()
+            gico.setPixmap(vector_pixmap(g_icon, p['accent'], 15))
+            gh.addWidget(gico, 0, Qt.AlignTop)
+            gt = QLabel(g_title)
+            gt.setWordWrap(True)
+            gt.setMinimumWidth(0)
+            gt.setStyleSheet('font-size:13px; font-weight:700;')
+            gh.addWidget(gt, 1)
+            gl.addLayout(gh)
+            gb = QLabel(g_text)
+            gb.setWordWrap(True)
+            gb.setMinimumWidth(0)
+            gb.setObjectName('Muted')
+            gb.setStyleSheet('font-size:12px;')
+            gl.addWidget(gb)
+            gl.addStretch(1)
+            r_idx, c_idx = (idx // 2, idx % 2) if two_cols else (idx, 0)
+            grid.addWidget(gcard, r_idx, c_idx)
+        self._reader_layout.addLayout(grid)
+
+        # 4. Visual Diagram Card
+        self._reader_layout.addWidget(
+            self._make_diagram_card(vis_title, vis_desc, vis_image, max_img_w, dpr, p)
+        )
+
+        # 5. Detailed Topic & Procedure Cards parsed from SECTIONS[section]
+        pill_bg = '#26140c' if self.theme_mode != 'light' else '#fff6ed'
+        for topic in parse_section_blocks(SECTIONS[section]):
+            if (section == 'How to choose a passphrase'
+                    and topic['title'] == 'Multiple GPG layers are not multisig'):
+                _, _cw, _ch, cmp_desc, cmp_img = render_comparison(max_img_w, dpr)
+                self._reader_layout.addWidget(
+                    self._make_diagram_card('Multiple GPG layers are not multisig', cmp_desc, cmp_img, max_img_w, dpr, p)
+                )
+
+            card = QFrame()
+            card.setObjectName('HubCard')
+            card.setMinimumWidth(0)
+            cl = QVBoxLayout(card)
+            cl.setContentsMargins(16, 14, 16, 14)
+            cl.setSpacing(10)
+            heading = QLabel(topic['title'])
+            heading.setWordWrap(True)
+            heading.setMinimumWidth(0)
+            heading.setStyleSheet('font-size:15px; font-weight:700;')
+            cl.addWidget(heading)
+
+            for kind, payload in topic['blocks']:
+                if kind == 'p':
+                    cl.addWidget(self._make_rich_label(payload, size=13))
+                elif kind in ('ol', 'ul'):
+                    for step_idx, item_html in enumerate(payload, 1):
+                        row_w = QHBoxLayout()
+                        row_w.setSpacing(10)
+                        badge = QLabel(str(step_idx) if kind == 'ol' else '•')
+                        badge.setAlignment(Qt.AlignCenter)
+                        badge.setFixedSize(22, 22)
+                        badge.setStyleSheet(
+                            f"background:{pill_bg}; color:{p['accent']}; border:1px solid {p['accent']};"
+                            " border-radius:11px; font-size:11px; font-weight:700;"
+                        )
+                        row_w.addWidget(badge, 0, Qt.AlignTop)
+                        row_w.addWidget(self._make_rich_label(item_html, size=13), 1)
+                        cl.addLayout(row_w)
+                elif kind == 'pre':
+                    code = QLabel(payload)
+                    code.setTextFormat(Qt.PlainText)
+                    code.setTextInteractionFlags(Qt.TextSelectableByMouse)
+                    code.setWordWrap(True)
+                    code.setMinimumWidth(0)
+                    code.setStyleSheet(
+                        f"background:{p['window']}; color:{p['text']}; border:1px solid {p['divider']};"
+                        " border-radius:7px; padding:10px 12px; font-family:'DejaVu Sans Mono'; font-size:12px;"
+                    )
+                    cl.addWidget(code)
+                elif kind == 'table':
+                    headers = payload.get('headers', [])
+                    for row_cells in payload.get('rows', []):
+                        sub = QFrame()
+                        sub.setObjectName('GuideTableRow')
+                        sub.setStyleSheet(
+                            f"QFrame#GuideTableRow {{ background:{p['window']}; border:1px solid {p['divider']}; border-radius:7px; }}"
+                        )
+                        sl = QVBoxLayout(sub)
+                        sl.setContentsMargins(12, 9, 12, 9)
+                        sl.setSpacing(4)
+                        if row_cells:
+                            lead_lbl = self._make_rich_label(f"<b>{row_cells[0]}</b>", size=13)
+                            sl.addWidget(lead_lbl)
+                            for c_idx, cell_html in enumerate(row_cells[1:], 1):
+                                prefix = f"<b>{headers[c_idx]}:</b> " if c_idx < len(headers) else ''
+                                sl.addWidget(self._make_rich_label(prefix + cell_html, muted=True, size=12))
+                        cl.addWidget(sub)
+            self._reader_layout.addWidget(card)
+
+        self._reader_layout.addStretch(1)
+        self.viewer.setWidget(page)
+        self.viewer.verticalScrollBar().setValue(0)
 
 
 def main():
     app = QApplication(sys.argv)
-    app.setStyle('Fusion')
-    QIcon.setThemeName('Adwaita')
-    QIcon.setFallbackThemeName('hicolor')
+    configure_application(app)
     app.setFont(UI_FONT)
     window = Guide()
     window.show()

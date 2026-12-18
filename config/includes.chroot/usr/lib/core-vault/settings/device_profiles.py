@@ -10,10 +10,12 @@ class DeviceProfilesDialog(QDialog):
         super().__init__(owner)
         self.product = product; self.owner = owner; self.profile = None; self.job = None
         if product == 'node':
-            from ui import STYLE
+            from theme import app_stylesheet
+            self.setStyleSheet(app_stylesheet())
         else:
-            from vault_settings import STYLE
-        self.setStyleSheet(STYLE); self.setWindowTitle('Device Settings')
+            from vault_settings import app_stylesheet
+            self.setStyleSheet(app_stylesheet())
+        self.setWindowTitle('Device Settings')
         self.resize(700, 470)
         box = QVBoxLayout(self)
         heading = QLabel('Device Settings'); heading.setObjectName('Title'); box.addWidget(heading)
@@ -33,12 +35,12 @@ class DeviceProfilesDialog(QDialog):
         self.review = QLabel('Please open a profile to review its contents before applying it.')
         self.review.setWordWrap(True); self.review.setTextFormat(Qt.PlainText); box.addWidget(self.review)
         actions = QHBoxLayout()
-        self.apply = QPushButton('Apply input settings'); self.apply.setEnabled(False); self.apply.clicked.connect(self.apply_input)
+        self.apply = QPushButton('Apply input settings'); self.apply.setObjectName('PrimaryButton'); self.apply.setEnabled(False); self.apply.clicked.connect(self.apply_input)
         self.displays = QPushButton('Review display settings'); self.displays.setEnabled(False); self.displays.clicked.connect(self.review_displays)
         actions.addWidget(self.apply); actions.addWidget(self.displays); box.addLayout(actions)
         self.feedback = QLabel(); self.feedback.setWordWrap(True); self.feedback.setTextFormat(Qt.PlainText)
         box.addWidget(self.feedback); box.addStretch(1)
-        self.back = QPushButton('Back to Settings'); self.back.clicked.connect(self.reject); box.addWidget(self.back)
+        self.back = QPushButton('Back to Settings'); self.back.clicked.connect(self.reject); box.addWidget(self.back, 0, Qt.AlignLeft)
         (self.import_button if initial_mode == 'import' else self.export_button).setFocus()
 
     def choose(self, title, initial, saving=False):

@@ -16,14 +16,10 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QMessageBox, QPushButton, QTextEdit, QVBoxLayout, QWidget
 )
 
-STYLE = '''
-QWidget { background: #0b0b0b; color: #f2f2f2; }
-QLabel#Title { font-size: 24px; font-weight: 700; }
-QLabel#Subtitle, QLabel#Status { color: #aaa; }
-QPushButton { background: #171717; color: white; border: 1px solid #3a3a3a; border-radius: 7px; padding: 9px 14px; }
-QPushButton:hover { background: #242424; }
-QLineEdit, QTextEdit, QComboBox { background: #151515; color: white; border: 1px solid #444; border-radius: 5px; padding: 6px; }
-'''
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/core-vault'))
+from theme import app_stylesheet, configure_application
+
+STYLE = app_stylesheet('dark')
 
 RECOVERY_TEMPLATE = 'BITCOIN WALLET RECOVERY INSTRUCTIONS\n\nWallet / owner: ______________________________\nDate prepared: _______________________________\nLast recovery test: __________________________\n\nWHAT THIS IS FOR\nUse this page to find the backup and recover access to the Bitcoin wallet.\n\nWHAT YOU NEED\n[ ] Main wallet backup: ___________________________________________\n[ ] Second backup: _______________________________________________\n[ ] Other backup or important file: _______________________________\n[ ] Where the password or passphrase is kept: _____________________\n\nHOW TO RECOVER\n1. Find one of the wallet backups listed above.\n2. Find the password or passphrase kept in its separate location.\n2a. Open the .gpg backup with Decrypt Encrypted Backup. Enter all external passphrases in any order and recover wallet.dat into Private Workspace. Keep the separate Bitcoin Core wallet passphrase available if the wallet uses one.\n3. Use Bitcoin Core to restore the wallet.dat backup file.\n4. Check one known receiving address against your records to make sure it is the correct wallet.\n5. When the recovery test is complete, write the date and result below.\n\nRECOVERY TEST\nDate: ______________________\nResult / notes: __________________________________________________\n__________________________________________________________________\n\nOTHER NOTES\n__________________________________________________________________\n__________________________________________________________________\n__________________________________________________________________\n'
 
@@ -61,7 +57,7 @@ class RecoveryDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle('Recovery Instructions')
         self.resize(760, 620)
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(app_stylesheet())
         layout = QVBoxLayout(self)
         note = QLabel('Fill in the blanks, review the instructions, then print.')
         note.setObjectName('Subtitle')
@@ -71,6 +67,7 @@ class RecoveryDialog(QDialog):
         layout.addWidget(self.editor, 1)
         buttons = QHBoxLayout()
         print_button = QPushButton('Print')
+        print_button.setObjectName('PrimaryButton')
         print_button.clicked.connect(lambda: print_text(self, 'Bitcoin custody recovery instructions', self.editor.toPlainText()))
         close = QPushButton('Close')
         close.clicked.connect(self.close)
@@ -85,7 +82,7 @@ class LabelDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle('Media Label')
         self.resize(560, 430)
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(app_stylesheet())
         outer = QVBoxLayout(self)
         form = QFormLayout()
         self.media = QComboBox()
@@ -105,6 +102,7 @@ class LabelDialog(QDialog):
         outer.addLayout(form)
         buttons = QHBoxLayout()
         print_button = QPushButton('Print Label')
+        print_button.setObjectName('PrimaryButton')
         print_button.clicked.connect(self.do_print)
         close = QPushButton('Close')
         close.clicked.connect(self.close)
@@ -130,7 +128,7 @@ class PrintCenter(QWidget):
         super().__init__()
         self.setWindowTitle('Print & Labels')
         self.resize(720, 520)
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(app_stylesheet())
         outer = QVBoxLayout(self)
         title = QLabel('Print & Labels')
         title.setObjectName('Title')
@@ -214,7 +212,7 @@ class PrintCenter(QWidget):
                    'Bitcoin Core Vault\n\nLocal printer test page\n\n' + date.today().isoformat())
 
 app = QApplication(sys.argv)
-app.setStyle('Fusion')
+configure_application(app)
 app.setFont(QFont('DejaVu Sans', 10))
 window = PrintCenter()
 window.show()

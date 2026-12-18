@@ -22,22 +22,25 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLayout, QMenu, QPushBu
 VERSION = 'taskbar-controls-v4-compact-tasks'
 HEIGHT = 40
 MAX_PROPERTY = 262144
-STYLE = '''
-QWidget#VaultTaskbar { background: #111111; border-top: 1px solid #333333; }
-QPushButton { background: transparent; border: none;
-    border-radius: 5px; color: #cccccc; padding: 3px 8px; text-align: left; }
-QPushButton:hover { background: #202020; }
-QPushButton:pressed { background: #171717; }
-QPushButton:focus { background: #333333; }
-QPushButton[active="true"] { background: #272727; color: white; }
-QPushButton[minimized="true"] { color: #999999; }
-QPushButton[compact="true"] { padding: 0px; text-align: center; }
-QPushButton#HomeButton { padding: 0px; border-radius: 4px; text-align: center; }
-QMenu { background: #191919; border: 1px solid #484848; color: #f0f0f0; padding: 4px; }
-QMenu::item { padding: 7px 28px 7px 14px; }
-QMenu::item:selected { background: #333333; }
-QMenu::item:disabled { color: #777777; }
-'''
+
+
+def _load_theme_module():
+    candidates = [Path('/usr/lib/core-vault')]
+    own = Path(__file__).resolve()
+    if len(own.parents) > 2:
+        candidates.append(own.parents[2] / 'lib/core-vault')
+    for folder in candidates:
+        if (folder / 'theme.py').is_file():
+            if str(folder) not in sys.path:
+                sys.path.insert(0, str(folder))
+            import theme
+            return theme
+    raise RuntimeError('Vault theme module is unavailable.')
+
+
+theme_mod = _load_theme_module()
+# text-align: center; on compact/home controls stays uniform across Dark and Light themes.
+STYLE = theme_mod.taskbar_stylesheet('dark')
 
 class ClientMessageData(C.Union):
     _fields_ = [('b', C.c_char * 20), ('s', C.c_short * 10), ('l', C.c_long * 5)]
@@ -325,7 +328,8 @@ class Taskbar(QWidget):
         self.setAttribute(Qt.WA_X11NetWmWindowTypeDock, True)
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WA_AlwaysShowToolTips, True)
-        self.setStyleSheet(STYLE)
+        self.theme_mode = theme_mod.load_theme()
+        self.setStyleSheet(theme_mod.taskbar_stylesheet(self.theme_mode))
         self.row = QHBoxLayout(self)
         self.row.setContentsMargins(0, 0, 6, 0)
         self.row.setSpacing(6)
@@ -334,10 +338,11 @@ class Taskbar(QWidget):
         self.home_button = PanelButton(self)
         self.home_button.setObjectName('HomeButton')
         self.home_button.setFixedSize(40, 40)
-        home_icon = QIcon(str(args.assets/'icons/debian-white.png'))
-        if home_icon.isNull():
+        self.home_icon_dark = QIcon(str(args.assets/'icons/debian-white.png'))
+        self.home_icon_light = QIcon(str(args.assets/'debian-ui.png'))
+        if self.home_icon_dark.isNull():
             raise RuntimeError('Bundled Debian Home icon could not be loaded.')
-        self.home_button.setIcon(home_icon)
+        self.home_button.setIcon(self.home_icon_light if self.theme_mode == 'light' and not self.home_icon_light.isNull() else self.home_icon_dark)
         self.home_button.setIconSize(QSize(28, 28))
         self.home_button.setToolTip('Back to desktop')
         self.home_button.setAccessibleName('Back to desktop')
@@ -413,6 +418,13 @@ class Taskbar(QWidget):
             self.hide()
 
     def refresh(self):
+        current_mode = theme_mod.load_theme()
+        if current_mode != self.theme_mode:
+            self.theme_mode = current_mode
+            self.setStyleSheet(theme_mod.taskbar_stylesheet(current_mode))
+            self.home_button.setIcon(
+                self.home_icon_light if current_mode == 'light' and not self.home_icon_light.isNull() else self.home_icon_dark
+            )
         windows = self.x.task_windows()
         for window in list(self.buttons):
             if window not in windows:

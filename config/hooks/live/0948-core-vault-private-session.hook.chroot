@@ -26,12 +26,22 @@ cat > /etc/lightdm/lightdm.conf.d/55-core-vault-volatile-auth.conf <<'AUTH'
 [LightDM]
 user-authority-in-system-dir=true
 AUTH
-mkdir -p /etc/skel/.config/gtk-3.0 /etc/skel/.config/keepassxc
+mkdir -p /etc/skel/.config/gtk-3.0 /etc/skel/.config/gtk-4.0 /etc/skel/.config/keepassxc
 cat > /etc/skel/.config/gtk-3.0/settings.ini <<'GTK'
 [Settings]
+gtk-theme-name=Adwaita-dark
+gtk-application-prefer-dark-theme=1
+gtk-icon-theme-name=Adwaita
 gtk-recent-files-enabled=false
 gtk-recent-files-max-age=0
 GTK
+cat > /etc/skel/.config/gtk-4.0/settings.ini <<'GTK4'
+[Settings]
+gtk-theme-name=Adwaita-dark
+gtk-application-prefer-dark-theme=1
+gtk-icon-theme-name=Adwaita
+gtk-recent-files-enabled=false
+GTK4
 cat > /etc/skel/.config/keepassxc/keepassxc.ini <<'KEEPASS'
 [General]
 ConfigVersion=2
@@ -42,6 +52,7 @@ RememberLastKeyFiles=false
 
 [GUI]
 CheckForUpdates=false
+ApplicationTheme=dark
 
 [PasswordGenerator]
 Type=1

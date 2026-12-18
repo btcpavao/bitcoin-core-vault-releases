@@ -22,8 +22,8 @@ def verify_payload(home, read_asset, installer_manifest=None):
         assert token in text, token
     assert not any(isinstance(n, ast.Name) and n.id == 'QPainter' for n in ast.walk(function)), 'Power icons must use unchanged SVG artwork'
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'VaultHome')
-    for token in ('VAULT_HOME_DARK_DIALOGS_V1', 'QMessageBox { background-color: #191919;', 'QMessageBox QLabel { background: transparent; color: #f0f0f0;'):
-        assert token in home, 'Home dialog theme missing: ' + token
+    for token in ('app_stylesheet', 'desktop_stylesheet', 'footer_vector_icon'):
+        assert token in home, 'Home theme unification missing: ' + token
     for call in ast.walk(cls):
         if isinstance(call, ast.Call) and ast.unparse(call.func) in ('QMessageBox.question', 'QMessageBox.warning', 'QMessageBox.information'):
             assert call.args and isinstance(call.args[0], ast.Name) and call.args[0].id == 'self', 'Home message must inherit the dark Home theme'

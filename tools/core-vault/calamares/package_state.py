@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 from pathlib import Path
 import hashlib,json,subprocess
-VERSION='3.3.14-1+corevault10localrolesfix1'
+VERSION='3.3.14-1+corevault11visual1'
 INPUTS = (
     'tools/rebuild/inputs.env', 'tools/rebuild/InRelease.sha256', 'tools/rebuild/apt-pin-config.sh',
     'tools/rebuild/packages/build.sh', 'tools/rebuild/packages/compiler-entry.sh',

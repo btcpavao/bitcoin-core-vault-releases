@@ -2,8 +2,8 @@
 """Read-only source/package gate for Encrypted Backup. Does not open a wallet."""
 from pathlib import Path
 import argparse, ast, hashlib, io, runpy, subprocess, tarfile
-VERSION='0.7.6'
-PACKAGE_SHA='bde98c16c03e147bfb2e3754d2fc91711ba3c081f1fd59fa46a793b0ee22a8c0'
+VERSION='0.7.7'
+PACKAGE_SHA='7cd3e337dea1fe2b44606a0fcd3cdcffd78c6dc1b59e13fe63ef285c7a246fb7'
 
 def require(ok, text):
     if not ok: raise RuntimeError(text)

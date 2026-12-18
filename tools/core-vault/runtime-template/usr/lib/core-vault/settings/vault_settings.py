@@ -12,30 +12,15 @@ ASSETS = Path('/usr/share/core-vault')
 if not ASSETS.is_dir():
     ASSETS = Path(__file__).resolve().parents[3] / 'share/core-vault'
 
-# Same control/card styling as the Node Settings screen.
-STYLE = '''
-QWidget { background:#0b0b0b; color:#f2f2f2; font-size:14px; }
-QLabel#Title { font-size:30px; font-weight:700; }
-QLabel#Muted { color:#b5b5b5; }
-QPushButton#ToolCard { background:#151515; border:1px solid #333; border-radius:10px; padding:0; }
-QPushButton#ToolCard:hover { background:#202020; border-color:#555; }
-QPushButton#ToolCard:focus { border:2px solid #f7931a; }
-QPushButton#ToolCard QLabel { background:transparent; border:none; }
-QLabel#CardTitle { font-size:14px; font-weight:600; }
-QLabel#CardDescription { font-size:11px; color:#b5b5b5; }
-QPushButton { background:#181818; border:1px solid #555; border-radius:8px; padding:12px; }
-QPushButton:hover { background:#282828; }
-QPushButton:focus, QLineEdit:focus, QComboBox:focus { border:2px solid #f7931a; }
-QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QDateTimeEdit { background:#151515; color:#f2f2f2; border:1px solid #666; padding:8px; }
-QComboBox { combobox-popup:0; selection-background-color:#343434; selection-color:#fff; }
-QComboBox QAbstractItemView { background:#121212; color:#fff; border:1px solid #4a4a4a; padding:4px; outline:0; selection-background-color:#343434; selection-color:#fff; }
-QComboBox QAbstractItemView::item { min-height:28px; padding:4px 8px; }
-QCheckBox { spacing:8px; }
-QCheckBox::indicator { width:18px; height:18px; border:2px solid #888; border-radius:3px; background:#151515; }
-QCheckBox::indicator:checked { background:#f7931a; border-color:#f2f2f2; }
-QWidget:disabled { color:#777; }
-QPushButton#SettingsExit { padding:4px 12px; font-size:12px; border-radius:6px; min-width:0; }
-'''
+THEME_DIR = Path('/usr/lib/core-vault')
+if not (THEME_DIR / 'theme.py').is_file():
+    THEME_DIR = Path(__file__).resolve().parents[1]
+if str(THEME_DIR) not in sys.path:
+    sys.path.insert(0, str(THEME_DIR))
+from theme import app_stylesheet, load_theme
+
+# Same unified control/card styling across Dark and Light themes.
+STYLE = app_stylesheet('dark')
 
 
 class Job(QThread):
@@ -141,7 +126,7 @@ class VaultSettingsDialog(QDialog):
         self.home = home
         self.setWindowTitle('Settings')
         self.setWindowIcon(QIcon(str(ASSETS / 'icons/settings.svg')))
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(app_stylesheet())
         screen = QApplication.primaryScreen()
         area = screen.availableGeometry() if screen else None
         self.resize(min(960, max(560, area.width()-40)) if area else 900,
@@ -203,6 +188,9 @@ class VaultSettingsDialog(QDialog):
             self.reflow()
         super().resizeEvent(event)
 
+    def reload_theme(self, mode=None):
+        self.setStyleSheet(app_stylesheet(mode))
+
     def keyboard(self):
         from vault_input_ui import KeyboardMouseDialog
         return open_window(self.home, 'keyboard_mouse', lambda: KeyboardMouseDialog(self))
@@ -219,7 +207,7 @@ class BackupRestoreDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.home = getattr(parent, 'home', None)
-        self.setWindowTitle('Backup and Restore'); self.setStyleSheet(STYLE)
+        self.setWindowTitle('Backup and Restore'); self.setStyleSheet(app_stylesheet())
         self.resize(650, 440)
         box = QVBoxLayout(self)
         title = QLabel('Backup and Restore'); title.setObjectName('Title'); box.addWidget(title)
@@ -229,6 +217,8 @@ class BackupRestoreDialog(QDialog):
             ('Wallet Backup', ['/usr/local/bin/core-vault-wallet-backup']),
             ('Decrypt Backup', ['/usr/bin/core-vault-backup', 'decrypt'])):
             button = QPushButton(caption)
+            if caption == 'Wallet Backup':
+                button.setObjectName('PrimaryButton')
             button.clicked.connect(lambda checked=False, c=command: self.launch(c))
             box.addWidget(button)
         recovery = QLabel('After decrypting a wallet backup, open Bitcoin Core and choose File → Restore Wallet. Select the recovered wallet.dat and give the wallet a name. The recovered wallet remains in the private RAM workspace.')
@@ -237,7 +227,7 @@ class BackupRestoreDialog(QDialog):
         core.clicked.connect(lambda: self.launch(['/usr/local/bin/core-vault-bitcoin']))
         box.addWidget(core)
         box.addStretch(1)
-        back = QPushButton('Back to Settings'); back.clicked.connect(self.reject); box.addWidget(back)
+        back = QPushButton('Back to Settings'); back.clicked.connect(self.reject); box.addWidget(back, 0, Qt.AlignLeft)
 
     def launch(self, command):
         try:

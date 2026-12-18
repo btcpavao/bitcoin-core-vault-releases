@@ -228,6 +228,8 @@ void PartitionPage::onRevertClicked()
 void PartitionPage::refresh()
 {
     const QSignalBlocker tableSignals(m_table);
+    const QVariant selectedIdentity=m_table->currentItem() ? m_table->currentItem()->data(0,Qt::UserRole) : QVariant();
+    QTreeWidgetItem* selectedItem=nullptr;
     m_table->clear(); auto* d=device();
     m_create->setEnabled(false); m_edit->setEnabled(false);
     m_erase->setEnabled(d!=nullptr);
@@ -262,8 +264,11 @@ void PartitionPage::refresh()
             {QStringLiteral("first"),QVariant::fromValue<qlonglong>(p->firstSector())},
             {QStringLiteral("last"),QVariant::fromValue<qlonglong>(p->lastSector())},
             {QStringLiteral("free"),free},{QStringLiteral("new"),isPartitionNew(p)}});
+        if(selectedIdentity.isValid() && item->data(0,Qt::UserRole)==selectedIdentity) selectedItem=item;
         if(!reservedPath.isEmpty() && p->partitionPath()==reservedPath) m_table->setCurrentItem(item);
     }
+    // An explicit surviving selection takes precedence over reservation hints.
+    if(selectedItem) m_table->setCurrentItem(selectedItem);
     updateSelectionActions();
     if(missingTable(d)) {
         m_status->setText(tr("No supported partition table was detected. Initialize disk creates a new GPT layout after confirmation. Existing unpartitioned data on this disk will be replaced.")); return;
@@ -331,24 +336,38 @@ void PartitionPage::edit()
         for(auto it=PartitionIterator::begin(d);it!=PartitionIterator::end(d);++it)
             if(PartitionInfo::mountPoint(*it)==QStringLiteral("/boot/efi")) PartitionInfo::setMountPoint(*it,QString());
         PartitionInfo::setMountPoint(p,QStringLiteral("/boot/efi")); PartitionInfo::setFormat(p,false);
+        m_table->setFocus(Qt::OtherFocusReason);
         m_core->refreshPartition(d,p); refresh(); return;
     }
     if(m_core->hasRootMountPoint()) { QMessageBox::information(this,tr("Root already selected"),tr("Choose Revert changes before selecting a different root partition.")); return; }
     if(p->capacity()<rootMinimum*GiB) { QMessageBox::warning(this,tr("Partition too small"),tr("The installation needs at least %1 GiB.").arg(rootMinimum)); return; }
-    QDialog dialog(this); dialog.setObjectName(QStringLiteral("corePartitionEditDialog")); dialog.setWindowTitle(tr("Edit partition"));
-    auto* form=new QFormLayout(&dialog);
-    form->addRow(tr("Partition:"),new QLabel(p->partitionPath(),&dialog));
-    form->addRow(tr("Size:"),new QLabel(sizeText(p->capacity()),&dialog));
-    form->addRow(tr("Filesystem:"),new QLabel(QStringLiteral("ext4"),&dialog));
-    form->addRow(tr("Mount point:"),new QLabel(QStringLiteral("/"),&dialog));
-    auto* format=new QCheckBox(tr("Format this partition. Its current files will be erased."),&dialog); format->setObjectName(QStringLiteral("coreFormatRootConsent")); form->addRow(format);
-    auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog); form->addRow(buttons);
-    buttons->button(QDialogButtonBox::Ok)->setEnabled(false);
-    connect(format,&QCheckBox::toggled,buttons->button(QDialogButtonBox::Ok),&QPushButton::setEnabled);
-    connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
-    connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    preparePartitionDialog(dialog, *form);
-    if(dialog.exec()==QDialog::Accepted && format->isChecked()) setRoot(p);
+    bool formatRoot=false;
+    {
+        QDialog dialog(this); dialog.setObjectName(QStringLiteral("corePartitionEditDialog")); dialog.setWindowTitle(tr("Edit partition"));
+        auto* form=new QFormLayout(&dialog);
+        form->addRow(tr("Partition:"),new QLabel(p->partitionPath(),&dialog));
+        form->addRow(tr("Size:"),new QLabel(sizeText(p->capacity()),&dialog));
+        form->addRow(tr("Filesystem:"),new QLabel(QStringLiteral("ext4"),&dialog));
+        form->addRow(tr("Mount point:"),new QLabel(QStringLiteral("/"),&dialog));
+        auto* format=new QCheckBox(tr("Format this partition. Its current files will be erased."),&dialog); format->setObjectName(QStringLiteral("coreFormatRootConsent")); form->addRow(format);
+        auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog); form->addRow(buttons);
+        if(auto* ok=buttons->button(QDialogButtonBox::Ok)) {
+            ok->setObjectName(QStringLiteral("coreDialogPrimary"));
+            ok->setIcon(QIcon()); ok->setEnabled(false);
+        }
+        if(auto* cancel=buttons->button(QDialogButtonBox::Cancel)) cancel->setIcon(QIcon());
+        connect(format,&QCheckBox::toggled,buttons->button(QDialogButtonBox::Ok),&QPushButton::setEnabled);
+        connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+        connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        preparePartitionDialog(dialog, *form);
+        formatRoot=dialog.exec()==QDialog::Accepted && format->isChecked();
+    }
+    if(formatRoot) {
+        // The editor has been destroyed before restoring focus. Refresh can
+        // disable Edit; it must not hand keyboard activation to Erase disk.
+        m_table->setFocus(Qt::OtherFocusReason);
+        setRoot(p);
+    }
 }
 void PartitionPage::createLayout()
 {
@@ -452,6 +471,10 @@ void PartitionPage::createLayout()
     auto* other=new QDoubleSpinBox(&dialog); other->setDecimals(2); other->setRange(companionMinimum,qMax(double(companionMinimum),double(availableMiB)/1024-rootMinimum)); other->setSuffix(QStringLiteral(" GiB")); other->setEnabled(false); other->setObjectName(QStringLiteral("coreReservedSizeGiB")); form->addRow(tr("Reserved size:"),other);
     auto* status=new QLabel(&dialog); status->setWordWrap(true); form->addRow(status);
     auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog); form->addRow(buttons);
+    if(auto* ok=buttons->button(QDialogButtonBox::Ok)) {
+        ok->setObjectName(QStringLiteral("coreDialogPrimary")); ok->setIcon(QIcon());
+    }
+    if(auto* cancel=buttons->button(QDialogButtonBox::Cancel)) cancel->setIcon(QIcon());
     auto validate=[=] {
         qint64 r=qRound64(root->value()*1024), o=reserve->isChecked()?qRound64(other->value()*1024):0;
         bool ok=r>=rootMinimum*1024 && (!reserve->isChecked() || o>=companionMinimum*1024) && r+o<=availableMiB;

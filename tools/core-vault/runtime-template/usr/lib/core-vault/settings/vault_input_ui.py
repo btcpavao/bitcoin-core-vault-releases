@@ -9,8 +9,8 @@ from vault_device_state import installed_mode, notice, applied_message
 class KeyboardMouseDialog(QDialog):
     def __init__(self,parent=None):
         super().__init__(parent)
-        from vault_settings import STYLE
-        self.setWindowTitle('Keyboard and Mouse');self.setStyleSheet(STYLE)
+        from vault_settings import app_stylesheet
+        self.setWindowTitle('Keyboard and Mouse');self.setStyleSheet(app_stylesheet())
         screen=QApplication.primaryScreen()
         available=screen.availableGeometry() if screen else None
         self.resize(min(760,max(540,available.width()-40)) if available else 760,
@@ -25,9 +25,9 @@ class KeyboardMouseDialog(QDialog):
         self.keyboard_tab=self.page('Keyboard');self.mouse_tab=self.page('Mouse and Touchpad')
         self.build_keyboard();self.build_mouse()
         self.status=QLabel('');self.status.setWordWrap(True);self.status.setTextFormat(Qt.PlainText);box.addWidget(self.status)
-        row=QHBoxLayout();self.save=QPushButton('Apply and Save' if installed_mode() else 'Apply for this session');self.save.clicked.connect(self.apply)
-        row.addWidget(self.save);row.addStretch(1)
-        self.close_button=QPushButton('Back to Settings');self.close_button.clicked.connect(self.accept);row.addWidget(self.close_button)
+        row=QHBoxLayout();self.save=QPushButton('Apply and Save' if installed_mode() else 'Apply for this session');self.save.setObjectName('PrimaryButton');self.save.clicked.connect(self.apply)
+        self.close_button=QPushButton('Back to Settings');self.close_button.clicked.connect(self.accept)
+        row.addWidget(self.close_button);row.addStretch(1);row.addWidget(self.save)
         box.addLayout(row)
         for combo in self.findChildren(QComboBox):
             combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)

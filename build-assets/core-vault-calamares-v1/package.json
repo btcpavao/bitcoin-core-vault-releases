@@ -1,6 +1,6 @@
 {
-  "filename": "calamares_3.3.14-1+corevault10localrolesfix1_amd64.deb",
-  "version": "3.3.14-1+corevault10localrolesfix1",
-  "sha256": "e46bb7e6006c973fd85775b454f059d83a77a99692d6d8d2f2a9c606998dd9c6",
-  "input_sha256": "741f76aa55ca2431493cd1b4219ac3934daff9a54e8a89e88f7f50229b87eb22"
+  "filename": "calamares_3.3.14-1+corevault11visual1_amd64.deb",
+  "version": "3.3.14-1+corevault11visual1",
+  "sha256": "ac39d68e1a804b7cd552cf394593aec121e69387bda6d2e7e2aedea710b289c2",
+  "input_sha256": "52402150ed5380eb63d6b3cf08feb41361a8924c4537e38fd95879a8b4a411b3"
 }

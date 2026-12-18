@@ -6,8 +6,12 @@
     auto label=[&](const QString& text,const char* name){auto* l=new QLabel(text,widget);l->setObjectName(QString::fromLatin1(name));l->setWordWrap(true);layout->addWidget(l);};
     const QString target=plan.value("target").toString();
     const auto identity=plan.value("expected").toObject();
-    label(tr("<b>Installation drive</b><br/>%1 — %2 GiB<br/>%3").arg(identity.value("model").toString().toHtmlEscaped())
-        .arg(identity.value("size").toDouble()/(1024.0*1024*1024),0,'f',2).arg(target.toHtmlEscaped()),"coreOfflineReviewCard");
+    const QString modelName=identity.value("model").toString().trimmed();
+    const double sizeGiB=identity.value("size").toDouble()/(1024.0*1024*1024);
+    label(modelName.isEmpty()
+        ? tr("<b>Installation drive</b><br/>%1 GiB<br/>%2").arg(sizeGiB,0,'f',2).arg(target.toHtmlEscaped())
+        : tr("<b>Installation drive</b><br/>%1 — %2 GiB<br/>%3").arg(modelName.toHtmlEscaped())
+            .arg(sizeGiB,0,'f',2).arg(target.toHtmlEscaped()),"coreOfflineReviewCard");
     if(!error.isEmpty()) {label(error.toHtmlEscaped(),"coreOfflineEraseWarning");return widget;}
     const bool erase=plan.value("mode").toString()!=QStringLiteral("advanced");
     const bool efi=plan.value("firmware").toString()==QStringLiteral("efi");

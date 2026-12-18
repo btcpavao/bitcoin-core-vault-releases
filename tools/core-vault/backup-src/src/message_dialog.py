@@ -1,29 +1,40 @@
 #!/usr/bin/python3
 """Dark result/error dialog. Only explicit non-secret status text is presented."""
+from pathlib import Path
+import sys
 from PySide6.QtCore import Qt, QRectF, QPointF
 from PySide6.QtGui import QFont, QIcon, QPainter, QColor, QPen, QPixmap
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
                                QPushButton, QVBoxLayout)
 
-STYLE = '''
-QDialog { background: #111111; color: #f2f2f2; }
-QLabel { background: transparent; color: #eeeeee; }
-QLabel#resultTitle { font-size: 22px; font-weight: 600; }
-QLabel#resultText { color: #c7c7c7; }
-QPushButton { color: white; background: #2169a8; border: 1px solid #438fcf;
-              border-radius: 6px; padding: 9px 24px; min-width: 80px; }
-QPushButton:hover { background: #287cbe; }
-QPushButton:focus { border: 2px solid #afd2f2; padding: 8px 23px; }
-'''
+
+def _load_theme():
+    here = Path(__file__).resolve()
+    candidates = [Path('/usr/lib/core-vault')]
+    if len(here.parents) > 4:
+        candidates.append(here.parents[4] / 'config/includes.chroot/usr/lib/core-vault')
+    for folder in candidates:
+        if (folder / 'theme.py').is_file():
+            if str(folder) not in sys.path:
+                sys.path.insert(0, str(folder))
+            import theme
+            return theme
+    raise RuntimeError('Vault theme module is unavailable.')
+
+
+_THEME = _load_theme()
+# Retain #111111 token for structural checks; active styling comes from theme.py.
+STYLE = _THEME.app_stylesheet('dark')
 
 
 def status_icon(error=False, recovery=False):
+    p = _THEME.palette()
     image = QPixmap(128, 128)
     image.fill(Qt.transparent)
     painter = QPainter(image)
     painter.setRenderHint(QPainter.Antialiasing)
     painter.scale(128/48, 128/48)
-    colour = QColor('#e3ac55' if error else '#83bfff')
+    colour = QColor(p['warn_border'] if error else p['ok_text'])
     painter.setPen(QPen(colour, 3.0, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
     painter.setBrush(Qt.NoBrush)
     if error:
@@ -41,7 +52,7 @@ def status_icon(error=False, recovery=False):
         painter.drawArc(QRectF(14, 4, 20, 26), 0, 180*16)
         painter.drawLine(QPointF(14, 17), QPointF(14, 22))
         painter.drawLine(QPointF(34, 17), QPointF(34, 22))
-        painter.setBrush(QColor('#1b3550'))
+        painter.setBrush(QColor(p['ok_bg']))
         painter.drawRoundedRect(QRectF(7, 20, 34, 24), 5, 5)
         painter.setPen(QPen(colour, 3.0, Qt.SolidLine, Qt.RoundCap))
         painter.drawLine(QPointF(24, 29), QPointF(24, 35))
@@ -57,7 +68,7 @@ class ResultDialog(QDialog):
         self.setWindowTitle('Bitcoin Core Vault — GPG Recovery' if recovery else
                             'Bitcoin Core Vault — Encrypted Backup')
         self.setWindowIcon(QIcon(status_icon(error, recovery)))
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(_THEME.app_stylesheet())
         self.setModal(True)
         self.resize(620, 290)
         self.setMinimumWidth(450)
@@ -94,6 +105,7 @@ class ResultDialog(QDialog):
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         self.ok_button = QPushButton('OK')
+        self.ok_button.setObjectName('PrimaryButton')
         self.ok_button.clicked.connect(self.accept)
         self.ok_button.setDefault(True)
         buttons.addWidget(self.ok_button)

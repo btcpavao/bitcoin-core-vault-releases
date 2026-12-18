@@ -4,10 +4,10 @@
     "usr/lib/core-vault/guide_visuals.py": "9f3e0109392a9b2037ccc6b6b1ba51d5f75d415f8af6be3b0285275583699fde",
     "usr/local/bin/core-vault-core-file-dialogs": "db7449cb274eeb0424912779c98ec0f4d0d0fe9983b38dae26c811d7f6a08a16",
     "usr/local/bin/core-vault-file-places": "0fabe3fdc497adc258273b40586f1ba96a1d0ff7282180aa18fc2ce10d76dd7f",
-    "usr/local/bin/core-vault-guide": "10600d858b75ebdadd1a9d1db2ba0d2859d5c6915e206862ad19ac168eea5025",
-    "usr/local/bin/core-vault-home": "389b0cb58e55098d634d76975fbf2c292a3e1f47ed50c485857ca59b4fa67952",
-    "usr/local/bin/core-vault-session": "1783ceb317d777adecc669611ca7b3867d5c68923775228735f181c80df7a1bc",
-    "usr/local/bin/core-vault-shred": "259c41e024a35efbba204804d3b7fc6777b651168e3bda7dfc27954040da1ad7"
+    "usr/local/bin/core-vault-guide": "0ccb5d64556f9bae732037976fedc2801efbaf5f115bee59e46ef2cd8efbad7b",
+    "usr/local/bin/core-vault-home": "639ebd616783677ea709c9d1ea6a7a398a1b00af5b67df8391b3f0e7cd06012b",
+    "usr/local/bin/core-vault-session": "95698c00eb2fe46ff6f0546abf1561aef3383af652da1459adb37eafa5760081",
+    "usr/local/bin/core-vault-shred": "d934127fa83f73dc562cef1945556c6c0c3ed2d8153f19df9722f263f4da55b4"
   },
   "name": "vault-permanent-delete",
   "schema": 1,

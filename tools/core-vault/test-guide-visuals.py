@@ -61,7 +61,9 @@ def main():
     assert 'Vault backups always use a standard TAR package' not in ''.join(guide.SECTIONS.values())
     assert 'a complete wallet.dat or a TAR package' in guide.VISUALS['Decrypt Backup'][2]
     assert 'wallet.dat or a standard TAR' in (root / 'config/includes.chroot/usr/lib/core-vault/guide_visuals.py').read_text()
+    from PySide6.QtWidgets import QLabel
     window = guide.Guide()
+    assert len(guide.CHAPTER_META) == len(guide.SECTIONS) == 21
     for row in range(window.nav.count()):
         assert not window.nav.item(row).icon().isNull()
         assert not window.section_picker.itemIcon(row).isNull()
@@ -76,6 +78,12 @@ def main():
         window.render_section()
         app.processEvents()
 
+    def reader_text():
+        host = window.viewer.widget()
+        if host is None:
+            return ''
+        return '\n'.join(lbl.text() for lbl in host.findChildren(QLabel))
+
     records = []
     for width, height in ((800, 600), (1024, 768), (1366, 768), (1920, 1080)):
         window.resize(width, height)
@@ -85,18 +93,15 @@ def main():
         for row, section in enumerate(guide.SECTIONS):
             window.nav.setCurrentRow(row)
             settle()
-            assert window.viewer.document().defaultFont().pointSizeF() == 14
             assert window.viewer.horizontalScrollBar().maximum() == 0, (width, section, 'horizontal overflow')
             assert not window.nav.horizontalScrollBar().isVisible(), (width, section, 'horizontal chapter navigation')
             if window.nav.isVisible():
                 assert window.nav.visualItemRect(window.nav.item(row)).width() <= window.nav.viewport().width()
-            for frame in window.viewer.document().rootFrame().childFrames():
-                if isinstance(frame, QTextTable):
-                    assert frame.format().topMargin() >= 16 and frame.format().bottomMargin() >= 24
-            assert window.current_description in window.viewer.toPlainText(), (section, 'missing readable equivalent')
-            resource = window.viewer.document().resource(
-                QTextDocument.ResourceType.ImageResource, QUrl('vault-guide:illustration'))
-            assert resource is not None and not resource.isNull(), (section, 'missing illustration')
+            text = reader_text()
+            assert window.current_description in text, (section, 'missing readable equivalent')
+            canvas = window.viewer.widget().findChild(QLabel, None)
+            pixmaps = [lbl.pixmap() for lbl in window.viewer.widget().findChildren(QLabel) if not lbl.pixmap().isNull()]
+            assert pixmaps, (section, 'missing illustration')
             assert window.demo.isVisible() == (section == 'Backup components & storage')
             if output and width == 1366:
                 slug = section.lower().replace(' / ', '-').replace(' & ', '-').replace(' ', '-')
@@ -114,12 +119,8 @@ def main():
             }
             if output and width in (800, 1366) and section in focus:
                 phrase, label = focus[section]
-                window.viewer.moveCursor(QTextCursor.MoveOperation.Start)
-                assert window.viewer.find(phrase), (section, 'required guidance not found')
-                app.processEvents()
+                assert phrase in text, (section, 'required guidance not found')
                 window.grab().save(str(output / (label + '-' + str(width) + '.png')))
-                window.viewer.moveCursor(QTextCursor.MoveOperation.Start)
-                window.viewer.verticalScrollBar().setValue(0)
             records.append({'viewport':[width,height], 'section':section, 'status':'PASS'})
         row = list(guide.SECTIONS).index('Backup components & storage')
         window.nav.setCurrentRow(row)
@@ -136,11 +137,32 @@ def main():
         window.section_picker.setCurrentIndex(0)
         settle()
         assert window.nav.currentRow() == 0
-    assert not window.viewer.openExternalLinks() and not window.viewer.openLinks()
+
+    # Test search filter, Next/Previous navigation, and Dark <-> Light live reload
+    window.search.setText('PSBT')
+    settle()
+    visible = [i for i in range(window.nav.count()) if not window.nav.item(i).isHidden()]
+    assert visible, 'Search for PSBT yielded no chapters'
+    window.search.clear()
+    settle()
+    window.nav.setCurrentRow(0)
+    settle()
+    window.next_button.click()
+    settle()
+    assert window.nav.currentRow() == 1
+    window.prev_button.click()
+    settle()
+    assert window.nav.currentRow() == 0
+    window.reload_theme('light')
+    settle()
+    assert window.viewer.horizontalScrollBar().maximum() == 0
+    window.reload_theme('dark')
+    settle()
+
     if output:
         (output / 'checks.json').write_text(json.dumps(records, indent=2) + '\n')
     window.close()
-    print(f'PASS: {len(guide.SECTIONS)} chapters × 4 sizes, 1/2/3-layer component plans, compact navigation, shared Node icons, current wallet/TAR recovery, readable descriptions, no horizontal overflow')
+    print(f'PASS: {len(guide.SECTIONS)} chapters × 4 sizes, 1/2/3-layer component plans, compact navigation, search/theme toggle, current wallet/TAR recovery, readable descriptions, no horizontal overflow')
     print('VAULT GUIDE VISUALS QT CHECK PASSED')
 
 

@@ -98,7 +98,20 @@ trap cleanup EXIT
 trap 'exit 0' HUP INT TERM
 
 # Direct Openbox invocation avoids a second panel from implicit autostart.
-/usr/bin/openbox --config-file /usr/share/core-vault/openbox.xml \
+OPENBOX_CFG=/usr/share/core-vault/openbox.xml
+USER_OB_DIR="$HOME/.config/bitcoin-core-vault"
+USER_OB_CFG="$USER_OB_DIR/openbox.xml"
+mkdir -p "$USER_OB_DIR"
+if [ ! -e "$USER_OB_CFG" ] && [ ! -L "$USER_OB_CFG" ]; then
+    cp /usr/share/core-vault/openbox.xml "$USER_OB_CFG"
+    chmod 0644 "$USER_OB_CFG"
+fi
+if [ -f "$USER_OB_CFG" ] && [ ! -L "$USER_OB_CFG" ]; then
+    OPENBOX_CFG="$USER_OB_CFG"
+fi
+/usr/bin/python3 -c "import sys; sys.path.insert(0, '/usr/lib/core-vault'); import theme; theme.sync_desktop_theme(theme.load_theme())" \
+    >"$XDG_RUNTIME_DIR/core-vault-theme.log" 2>&1 || true
+/usr/bin/openbox --config-file "$OPENBOX_CFG" \
     >"$XDG_RUNTIME_DIR/core-vault-openbox.log" 2>&1 &
 OPENBOX_PID=$!
 tries=0
@@ -110,6 +123,10 @@ until xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -Eq '0x[1-9a-fA-F]
     [ "$tries" -lt 100 ] || exit 1
     sleep 0.1
 done
+THEME_MODE="$(/usr/bin/python3 -c "import sys; sys.path.insert(0, '/usr/lib/core-vault'); import theme; print(theme.load_theme())" 2>/dev/null || printf dark)"
+if [ "$THEME_MODE" = light ]; then
+    /usr/bin/openbox --reconfigure >/dev/null 2>&1 || true
+fi
 
 /usr/local/bin/core-display-settings --product vault --watch \
     >"$XDG_RUNTIME_DIR/core-vault-display.log" 2>&1 &

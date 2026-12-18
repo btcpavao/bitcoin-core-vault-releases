@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import threading
 from pathlib import Path
 
@@ -16,6 +17,28 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
 import core_display as display
 
 
+def _load_theme(product='vault'):
+    own = Path(__file__).resolve()
+    if product == 'vault':
+        candidates = [Path('/usr/lib/core-vault')]
+        if len(own.parents) > 2:
+            candidates.append(own.parents[2] / 'lib/core-vault')
+    else:
+        candidates = [Path('/usr/lib/bitcoin-core-node')]
+        if len(own.parents) > 4:
+            candidates.append(own.parents[4] / 'app')
+    for folder in candidates:
+        if (folder / 'theme.py').is_file():
+            if str(folder) not in sys.path:
+                sys.path.insert(0, str(folder))
+            try:
+                import theme
+                return theme
+            except ImportError:
+                return None
+    return None
+
+
 STYLE = '''
 QWidget { background:#0b0b0b; color:#f2f2f2; font-size:14px; }
 QLabel#Title { font-size:28px; font-weight:700; }
@@ -24,24 +47,28 @@ QLabel#Status { color:#d5d5d5; }
 QGroupBox { border:1px solid #333; border-radius:8px; margin-top:12px; padding:14px 12px 10px; font-weight:600; }
 QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 5px; }
 QScrollArea { border:none; background:transparent; }
-QPushButton { background:#181818; border:1px solid #555; border-radius:8px; padding:9px 14px; min-height:18px; }
+QPushButton { background:#181818; border:1px solid #555; border-radius:7px; padding:8px 15px; min-height:20px; }
 QPushButton:hover { background:#282828; }
 QPushButton:focus, QComboBox:focus { border:2px solid #f7931a; }
-QPushButton#Apply { background:#f2f2f2; border-color:#f2f2f2; color:#111; font-weight:600; }
-QPushButton#Apply:hover { background:#fff; }
+QPushButton#Apply, QPushButton#DisplayApply, QPushButton#DisplayKeep { background:#f2f2f2; border-color:#f2f2f2; color:#111; font-weight:600; }
+QPushButton#Apply:hover, QPushButton#DisplayApply:hover, QPushButton#DisplayKeep:hover { background:#fff; }
 QPushButton:disabled { color:#777; border-color:#333; background:#151515; }
-QComboBox { background:#151515; border:1px solid #666; border-radius:4px; padding:6px 8px; min-height:20px; combobox-popup:0; }
+QComboBox { background:#151515; border:1px solid #666; border-radius:7px; padding:6px 10px; min-height:20px; combobox-popup:0; }
 QComboBox:disabled { color:#777; border-color:#333; }
-QComboBox QAbstractItemView { background:#121212; color:#fff; border:1px solid #4a4a4a; padding:4px; outline:0; selection-background-color:#343434; selection-color:#fff; }
+QComboBox QAbstractItemView { background:#121212; color:#fff; border:1px solid #4a4a4a; border-radius:7px; padding:4px; outline:0; selection-background-color:#343434; selection-color:#fff; }
 QComboBox QAbstractItemView::item { min-height:26px; padding:4px 8px; }
-QComboBoxPrivateContainer { background:#121212; border:1px solid #4a4a4a; padding:0; }
+QComboBoxPrivateContainer { background:transparent; border:none; padding:0; margin:0; }
 QCheckBox { spacing:8px; }
 QCheckBox::indicator { width:16px; height:16px; border:2px solid #888; border-radius:3px; background:#151515; }
 QCheckBox::indicator:checked { background:#f7931a; border-color:#f2f2f2; }
 '''
 
 
-def configure_application(app):
+def configure_application(app, product='vault'):
+    theme_mod = _load_theme(product)
+    if theme_mod is not None:
+        theme_mod.configure_application(app)
+        return
     app.setStyle('Fusion')
     palette = QPalette()
     for role, color in [('Window','#0b0b0b'),('WindowText','#f2f2f2'),('Base','#151515'),
@@ -148,7 +175,8 @@ class KeepDialog(QDialog):
     def __init__(self, seconds, parent):
         super().__init__(parent)
         self.setWindowTitle('Keep display settings?')
-        self.setStyleSheet(STYLE)
+        theme_mod = _load_theme(getattr(parent, 'product', 'vault'))
+        self.setStyleSheet(theme_mod.app_stylesheet() if theme_mod is not None else STYLE)
         self.setModal(True)
         self.seconds = max(1, int(seconds))
         self.sent = False
@@ -166,7 +194,6 @@ class KeepDialog(QDialog):
         revert.clicked.connect(lambda: self.choose('revert'))
         keep = QPushButton('Keep changes')
         keep.setObjectName('DisplayKeep')
-        keep.setStyleSheet('background:#f2f2f2; color:#111; font-weight:600;')
         keep.clicked.connect(lambda: self.choose('keep'))
         row.addWidget(revert)
         row.addWidget(keep)
@@ -285,7 +312,8 @@ class DisplaySettingsDialog(QDialog):
         self.pending_close, self.populate_guard, self.last_result = None, False, None
         self.closed = False
         self.setWindowTitle('Display Settings')
-        self.setStyleSheet(STYLE)
+        self.theme_mod = _load_theme(self.product)
+        self.setStyleSheet(self.theme_mod.app_stylesheet() if self.theme_mod is not None else STYLE)
         self.setMinimumSize(540, 420)
         screen = QApplication.primaryScreen()
         area = screen.availableGeometry() if screen else None
@@ -345,6 +373,18 @@ class DisplaySettingsDialog(QDialog):
         for percent in range(100, 301, 25):
             self.scale.addItem(str(percent) + '%', display.validate_scale(percent / 100))
         form.addRow('Interface size', self.scale)
+        self.appearance = None
+        if self.theme_mod is not None:
+            self.appearance = QComboBox()
+            self.appearance.setObjectName('DisplayAppearance')
+            self.appearance.setAccessibleName('Appearance')
+            self.appearance.addItem('Dark (default)', 'dark')
+            self.appearance.addItem('Light', 'light')
+            current_theme = self.theme_mod.load_theme()
+            idx = self.appearance.findData(current_theme)
+            self.appearance.setCurrentIndex(max(0, idx))
+            self.appearance.currentIndexChanged.connect(self.appearance_changed)
+            form.addRow('Appearance', self.appearance)
         body.addLayout(form)
         body.addWidget(label('Interface size changes text and controls, separately from resolution. One size is used across displays. Some applications may need to be reopened; your session will not restart.', True))
         self.mirror_box = QGroupBox('Shared mirror settings')
@@ -396,16 +436,15 @@ class DisplaySettingsDialog(QDialog):
         profiles.addStretch(1)
         box.addLayout(profiles)
         buttons = QHBoxLayout()
-        self.apply_button = QPushButton('Apply')
-        self.apply_button.setObjectName('DisplayApply')
-        self.apply_button.setStyleSheet('background:#f2f2f2; color:#111; font-weight:600;')
-        self.apply_button.clicked.connect(self.apply_changes)
         self.back_button = QPushButton('Back to Settings')
         self.back_button.setObjectName('DisplayBack')
         self.back_button.clicked.connect(self.accept)
-        buttons.addWidget(self.apply_button)
-        buttons.addStretch(1)
+        self.apply_button = QPushButton('Apply')
+        self.apply_button.setObjectName('DisplayApply')
+        self.apply_button.clicked.connect(self.apply_changes)
         buttons.addWidget(self.back_button)
+        buttons.addStretch(1)
+        buttons.addWidget(self.apply_button)
         box.addLayout(buttons)
         self.mode.currentIndexChanged.connect(self.preset_changed)
         self.external.currentIndexChanged.connect(self.preset_changed)
@@ -421,6 +460,20 @@ class DisplaySettingsDialog(QDialog):
         app.screenRemoved.connect(self.relocate)
         app.screenAdded.connect(self.screen_added)
         self.refresh(True)
+
+    def appearance_changed(self, *_):
+        if self.theme_mod is None or self.appearance is None:
+            return
+        mode = self.appearance.currentData()
+        mode = self.theme_mod.save_theme(mode)
+        self.theme_mod.sync_desktop_theme(mode)
+        app = QApplication.instance()
+        if app is not None:
+            self.theme_mod.configure_application(app, mode)
+        self.setStyleSheet(self.theme_mod.app_stylesheet(mode))
+        owner = getattr(self, 'navigation_owner', None) or self.parent()
+        if owner is not None and hasattr(owner, 'apply_appearance'):
+            owner.apply_appearance(mode)
 
     def busy(self):
         return self.job is not None or self.probe_job is not None

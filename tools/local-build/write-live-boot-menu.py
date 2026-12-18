@@ -45,9 +45,16 @@ set default=0
 set timeout=-1
 insmod all_video
 insmod gfxterm
+if [ -s /boot/grub/unicode.pf2 ]; then
+    loadfont /boot/grub/unicode.pf2
+elif [ -s /boot/grub/fonts/unicode.pf2 ]; then
+    loadfont /boot/grub/fonts/unicode.pf2
+else
+    loadfont unicode
+fi
 terminal_output gfxterm
-set menu_color_normal=white/black
-set menu_color_highlight=black/white
+set menu_color_normal=light-gray/black
+set menu_color_highlight=black/light-gray
 
 """ + renderer.render_detection(manufacturers, models)
     for title, args in (
@@ -161,6 +168,7 @@ def main():
     for relative in (
         "isolinux/isolinux.cfg",
         "boot/grub/grub.cfg",
+        "boot/grub/unicode.pf2",
         "boot/grub/x86_64-efi/smbios.mod",
     ):
         require_file(binary / relative, binary)

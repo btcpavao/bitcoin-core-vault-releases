@@ -296,7 +296,11 @@ def window(s):
     index=fragment.rfind('    };')
     if index<0: raise RuntimeError('Navigation lambda ending missing')
     fragment=fragment[:index]+r'''
-        for (auto* button : {back,next,quit}) button->setIcon(QIcon());
+        for (auto* button : {back,next,quit}) {
+            button->setIcon(QIcon());
+            const QString clean=button->text().remove(QLatin1Char('&'));
+            if (button->text()!=clean) button->setText(clean);
+        }
         coreVaultSizeNavigationSlots(navigation,i);
 '''+fragment[index:]
     s=s[:start]+fragment+s[stop:]

@@ -19,6 +19,7 @@ RememberLastKeyFiles=false
 
 [GUI]
 CheckForUpdates=false
+ApplicationTheme=dark
 
 [PasswordGenerator]
 Type=1

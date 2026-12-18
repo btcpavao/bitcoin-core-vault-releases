@@ -475,6 +475,20 @@ def install_owned_fallback(esp_root, loader, product, esp):
     return fallback
 
 
+def _ensure_grub_unicode_font(root):
+    """Ensure unicode.pf2 is present on /boot so GRUB draws clean boxes."""
+    src = safe(root, 'usr/share/grub/unicode.pf2')
+    if not src.is_file() or src.is_symlink():
+        return ''
+    data = src.read_bytes()
+    for rel in ('boot/grub/unicode.pf2', 'boot/grub/fonts/unicode.pf2'):
+        dst = safe(root, rel)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        require(not dst.is_symlink(), f'Unsafe GRUB font path: {rel}')
+        dst.write_bytes(data)
+    return 'GRUB_FONT=/boot/grub/fonts/unicode.pf2\n'
+
+
 def finalize_bios(root,product,plan,identity,intent):
     """The native bootloader job has already installed i386-pc to the disk.
 
@@ -503,7 +517,8 @@ def finalize_bios(root,product,plan,identity,intent):
     config=safe(root,'etc/default/grub.d/zz-bitcoin-core-boot-menu.cfg');config.parent.mkdir(parents=True,exist_ok=True)
     require(not config.is_symlink(),'Unsafe GRUB configuration path.')
     menu=('GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=8\n' if peers else 'GRUB_TIMEOUT_STYLE=hidden\nGRUB_TIMEOUT=0\n')
-    config.write_text(menu+'GRUB_DISABLE_OS_PROBER=true\n')
+    font_line = _ensure_grub_unicode_font(root)
+    config.write_text(menu + font_line + 'GRUB_DISABLE_OS_PROBER=true\n')
     subprocess.run(['/usr/sbin/chroot',str(root),'/usr/sbin/grub-mkconfig','-o','/boot/grub/grub.cfg'],check=True,timeout=180,env=ENV)
 
 
@@ -553,7 +568,8 @@ def finalize(root,product):
     config=safe(root,'etc/default/grub.d/zz-bitcoin-core-boot-menu.cfg');config.parent.mkdir(parents=True,exist_ok=True)
     require(not config.is_symlink(),'Unsafe GRUB configuration path.')
     menu=('GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=8\n' if peers else 'GRUB_TIMEOUT_STYLE=hidden\nGRUB_TIMEOUT=0\n')
-    config.write_text(menu+'GRUB_DISABLE_OS_PROBER=true\n')
+    font_line = _ensure_grub_unicode_font(root)
+    config.write_text(menu + font_line + 'GRUB_DISABLE_OS_PROBER=true\n')
     subprocess.run(['/usr/sbin/chroot',str(root),'/usr/sbin/grub-mkconfig','-o','/boot/grub/grub.cfg'],check=True,timeout=180,env=ENV)
     # Check existence, not a hardcoded EFI ID shared with another product.
     require(loader.is_file() and fallback.is_file(),'EFI boot files disappeared during finalization.')
