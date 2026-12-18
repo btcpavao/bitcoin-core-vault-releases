@@ -3,8 +3,13 @@
 QJsonObject
 PartitionCoreModule::installPlan(const Config* config) const
 {
-    const QString target=m_bootLoaderInstallPath;
-    const auto original=QJsonDocument::fromJson(coreOfflineDiskIdentity.value(target)).object();
+    // Automatic installation retains the visible choice independently of the
+    // bootloader model. A changed boot path must fail validation, not retarget
+    // both fields together. Advanced remains bound to its selected root disk.
+    const bool automatic=config->installChoice()==Config::InstallChoice::Erase;
+    const QString target=automatic?m_coreAutomaticTarget:m_bootLoaderInstallPath;
+    const auto original=automatic?m_coreAutomaticIdentity:
+        QJsonDocument::fromJson(coreOfflineDiskIdentity.value(target)).object();
     QString mode=config->installChoice()==Config::InstallChoice::Erase?QStringLiteral("erase"):QStringLiteral("advanced");
     if(mode==QStringLiteral("advanced") && QCoreApplication::instance()->property("coreInstallEraseDisk").toString()==target) mode=QStringLiteral("erase-layout");
     QJsonArray disks;
@@ -64,4 +69,48 @@ QString
 PartitionCoreModule::validateInstallPlan(const Config* config) const
 {
     return coreOfflineValidate(installPlan(config));
+}
+
+// CORE_AUTOMATIC_TARGET_V1: resolve a unique eligible device by path, never row.
+QJsonObject
+PartitionCoreModule::installationDeviceIdentity(const QString& path) const
+{
+    auto* model=m_deviceModel;
+    if (!model || path.isEmpty()) return {};
+    int matches=0;
+    for (int row=0; row<model->rowCount(); ++row) {
+        auto* device=model->deviceForIndex(model->index(row,0));
+        if (device && device->deviceNode()==path) ++matches;
+    }
+    if (matches!=1) return {};
+    const auto identity=QJsonDocument::fromJson(coreOfflineDiskIdentity.value(path)).object();
+    return identity.value(QStringLiteral("name")).toString()==path?identity:QJsonObject{};
+}
+
+void
+PartitionCoreModule::clearAutomaticInstallTarget()
+{
+    m_coreAutomaticTarget.clear();
+    m_coreAutomaticIdentity=QJsonObject{};
+}
+
+bool
+PartitionCoreModule::setAutomaticInstallTarget(const QString& path)
+{
+    const auto identity=installationDeviceIdentity(path);
+    clearAutomaticInstallTarget();
+    setBootLoaderInstallPath(QString());
+    if (identity.isEmpty()) return false;
+    m_coreAutomaticTarget=path;
+    m_coreAutomaticIdentity=identity;
+    setBootLoaderInstallPath(path);
+    return true;
+}
+
+bool
+PartitionCoreModule::hasAutomaticInstallTarget(const QString& path) const
+{
+    if (path.isEmpty() || path!=m_coreAutomaticTarget || m_coreAutomaticIdentity.isEmpty())
+        return false;
+    return installationDeviceIdentity(path)==m_coreAutomaticIdentity;
 }

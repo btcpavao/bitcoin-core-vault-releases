@@ -28,6 +28,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QScopedValueRollback>
 #include <QVariantMap>
@@ -117,34 +118,51 @@ static bool hasBootPartition(Device* d)
 PartitionPage::PartitionPage(PartitionCoreModule* core, const Config& config, QWidget* parent)
     : QWidget(parent), m_core(core), m_config(config)
 {
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0,0,0,0); layout->setSpacing(12);
-    auto* title = new QLabel(tr("Advanced partitioning"), this);
+    // The wizard gives this page a bounded rectangle. Keep actions outside the
+    // scrolling body so a short viewport cannot squeeze them into the table.
+    auto* pageLayout = new QVBoxLayout(this);
+    pageLayout->setContentsMargins(0,0,0,0); pageLayout->setSpacing(12);
+    auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("corePartitionEditorScroll"));
+    scroll->setFrameShape(QFrame::NoFrame); scroll->setWidgetResizable(true);
+    auto* content = new QWidget;
+    content->setObjectName(QStringLiteral("corePartitionEditorContent"));
+    auto* layout = new QVBoxLayout(content);
+    layout->setContentsMargins(0,0,0,0); layout->setSpacing(10);
+    // Preserve the measured text/table minimum. QScrollArea supplies the extra
+    // virtual height when necessary instead of overlapping sibling controls.
+    layout->setSizeConstraint(QLayout::SetMinimumSize);
+    scroll->setWidget(content); pageLayout->addWidget(scroll,1);
+    auto* title = new QLabel(tr("Advanced partitioning"), content);
     title->setObjectName(QStringLiteral("coreOfflinePageTitle"));
     title->setAlignment(Qt::AlignCenter); layout->addWidget(title);
-    auto* subtitle = new QLabel(tr("Choose an existing partition, or create a layout in unallocated space. No changes are written until you confirm Review."), this);
+    auto* subtitle = new QLabel(tr("Choose an existing partition, or create a layout in unallocated space. No changes are written until you confirm Review."), content);
     subtitle->setObjectName(QStringLiteral("coreOfflinePageDescription"));
     subtitle->setAlignment(Qt::AlignCenter); subtitle->setWordWrap(true); layout->addWidget(subtitle);
     auto* row = new QHBoxLayout;
-    row->addWidget(new QLabel(tr("Installation drive:"),this));
-    m_drive = new QComboBox(this); m_drive->setObjectName(QStringLiteral("corePartitionDrive")); m_drive->setModel(core->deviceModel()); row->addWidget(m_drive,1);
+    row->addWidget(new QLabel(tr("Installation drive:"),content));
+    m_drive = new QComboBox(content); m_drive->setObjectName(QStringLiteral("corePartitionDrive")); m_drive->setModel(core->deviceModel()); row->addWidget(m_drive,1);
     layout->addLayout(row);
-    m_table = new QTreeWidget(this); m_table->setObjectName(QStringLiteral("corePartitionTable"));
+    m_table = new QTreeWidget(content); m_table->setObjectName(QStringLiteral("corePartitionTable"));
     m_table->setHeaderLabels({tr("Partition"),tr("Size"),tr("Filesystem"),tr("Mount point"),tr("Format")});
     m_table->setRootIsDecorated(false); m_table->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_table->setMinimumHeight(150); m_table->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_table->setMinimumHeight(140); m_table->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_table->header()->setSectionResizeMode(0,QHeaderView::Stretch); layout->addWidget(m_table,1);
-    auto* buttons = new QHBoxLayout;
-    m_create = new QPushButton(tr("Create layout…"),this);
-    m_edit = new QPushButton(tr("Edit…"),this);
-    m_erase = new QPushButton(tr("Erase selected disk…"),this);
-    auto* revert = new QPushButton(tr("Revert changes"),this);
+    m_status = new QLabel(content); m_status->setWordWrap(true);
+    m_status->setObjectName(QStringLiteral("coreOfflineEraseWarning")); layout->addWidget(m_status);
+    auto* actions = new QWidget(this);
+    actions->setObjectName(QStringLiteral("corePartitionActions"));
+    actions->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
+    auto* buttons = new QHBoxLayout(actions);
+    buttons->setContentsMargins(0,0,0,0); buttons->setSpacing(12);
+    m_create = new QPushButton(tr("Create layout…"),actions);
+    m_edit = new QPushButton(tr("Edit…"),actions);
+    m_erase = new QPushButton(tr("Erase selected disk…"),actions);
+    auto* revert = new QPushButton(tr("Revert changes"),actions);
     m_create->setObjectName(QStringLiteral("coreCreateLayout")); m_edit->setObjectName(QStringLiteral("coreEditPartition"));
     m_erase->setObjectName(QStringLiteral("coreEraseDisk")); revert->setObjectName(QStringLiteral("coreRevertPartitions"));
     buttons->addWidget(m_create); buttons->addWidget(m_edit); buttons->addStretch();
-    buttons->addWidget(m_erase); buttons->addWidget(revert); layout->addLayout(buttons);
-    m_status = new QLabel(this); m_status->setWordWrap(true);
-    m_status->setObjectName(QStringLiteral("coreOfflineEraseWarning")); layout->addWidget(m_status);
+    buttons->addWidget(m_erase); buttons->addWidget(revert); pageLayout->addWidget(actions);
     connect(m_create,&QPushButton::clicked,this,&PartitionPage::createLayout);
     connect(m_edit,&QPushButton::clicked,this,&PartitionPage::edit);
     connect(m_erase,&QPushButton::clicked,this,&PartitionPage::eraseDisk);

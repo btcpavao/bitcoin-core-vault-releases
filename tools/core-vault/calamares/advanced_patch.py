@@ -34,7 +34,15 @@ def patch_tree(root, product='vault'):
     s=b.once(s,'    Calamares::JobList jobs( const Config* ) const;',
         '    Calamares::JobList jobs( const Config* ) const;\n'
         '    QJsonObject installPlan(const Config*) const;\n'
-        '    QString validateInstallPlan(const Config*) const;', 'native plan API')
+        '    QString validateInstallPlan(const Config*) const;\n'
+        '    QJsonObject installationDeviceIdentity(const QString&) const;\n'
+        '    bool setAutomaticInstallTarget(const QString&);\n'
+        '    bool hasAutomaticInstallTarget(const QString&) const;\n'
+        '    void clearAutomaticInstallTarget();', 'native plan API')
+    s=b.once(s, '    QString m_bootLoaderInstallPath;',
+        '    QString m_bootLoaderInstallPath;\n'
+        '    QString m_coreAutomaticTarget;\n'
+        '    QJsonObject m_coreAutomaticIdentity;', 'independent automatic target binding')
     path.write_text(s)
     path=root/'src/modules/partition/core/PartitionCoreModule.cpp';s=path.read_text()
     s='#include <QCoreApplication>\n#include <QJsonArray>\n#include <QVariant>\n'+s

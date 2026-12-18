@@ -265,6 +265,18 @@ QCheckBox#coreFormatRootConsent::indicator:hover { border-color: #ffffff; }
 QCheckBox#coreReserveCompanion::indicator:focus,
 QCheckBox#coreFormatRootConsent::indicator:focus { border: 2px solid #f7931a; }
 
+QScrollArea#corePartitionEditorScroll,
+QWidget#corePartitionEditorContent,
+QWidget#corePartitionActions {
+  background: #000000;
+  border: none;
+}
+QTreeWidget#corePartitionTable {
+  background: #121212;
+  border: 1px solid #4a4a4a;
+  border-radius: 7px;
+}
+
 QDoubleSpinBox#coreRootSizeGiB::up-button,
 QDoubleSpinBox#coreReservedSizeGiB::up-button {
   subcontrol-origin: border; subcontrol-position: top right; width: 18px;
