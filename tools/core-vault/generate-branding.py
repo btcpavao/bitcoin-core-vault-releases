@@ -2,6 +2,7 @@
 
 from math import ceil
 from pathlib import Path
+import shutil
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -90,6 +91,16 @@ def text_asset(text, font, colour):
     return image
 
 
+bitcoin_ui = logo(
+    SOURCE / "bitcoin.png",
+    (256, 256),
+)
+
+debian_ui = logo(
+    SOURCE / "debian.png",
+    (205, 256),
+)
+
 bitcoin = logo(
     SOURCE / "bitcoin.png",
     (64, 64),
@@ -147,10 +158,16 @@ fill = Image.new(
 
 
 for name, image in {
-    "bitcoin-ui.png": bitcoin,
-    "debian-ui.png": debian,
+    "bitcoin-ui.png": bitcoin_ui,
+    "debian-ui.png": debian_ui,
 }.items():
     image.save(VAULT / name)
+
+for svg_src, svg_dst in {
+    "bitcoin.svg": "bitcoin-ui.svg",
+    "debian.svg": "debian-ui.svg",
+}.items():
+    shutil.copy2(SOURCE / svg_src, VAULT / svg_dst)
 
 
 for name, image in {

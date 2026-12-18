@@ -20,7 +20,7 @@ import vault_input
 import vault_pointer
 import vault_input_guard
 import vault_time
-from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QLabel, QPushButton, QWidget
 from PySide6.QtCore import QPoint, QRect
 import vault_settings
 
@@ -270,6 +270,26 @@ class SettingsUI(unittest.TestCase):
                     self.assertIn('ApplicationTheme=dark', kpx_ini.read_text(encoding='utf-8'))
                     home_dark = home.grab().toImage().pixelColor(2, 2)
                     self.assertLess(qGray(home_dark.rgb()), 40)
+
+                    # Verify descriptive Settings hover help and SVG vector logo resolution.
+                    for title, card in menu.cards.items():
+                        subtitle = card.findChildren(QLabel)[2].text()
+                        self.assertGreater(len(card.help_text), len(subtitle), title)
+                        self.assertNotEqual(card.help_text.strip(), subtitle.strip(), title)
+                        self.assertEqual(card.toolTip(), '')
+                        menu.show_card_help(card)
+                        self.assertTrue(menu.hover_popup.isVisible(), title)
+                        self.assertEqual(menu.hover_text.text(), card.help_text)
+                        menu.hide_card_help(card)
+                        self.assertFalse(menu.hover_popup.isVisible())
+                    for stem, logical, expected_2x in (('bitcoin-ui', (48, 48), (96, 96)), ('debian-ui', (20, 26), (40, 50))):
+                        resolved = namespace['resolve_vector_asset'](assets / f'{stem}.png')
+                        self.assertEqual(resolved.suffix, '.svg')
+                        self.assertTrue(resolved.is_file())
+                        p2 = namespace['render_crisp_pixmap'](assets / f'{stem}.png', logical, dpr=2.0)
+                        self.assertFalse(p2.isNull())
+                        self.assertEqual(p2.devicePixelRatio(), 2.0)
+                        self.assertEqual((p2.width(), p2.height()), expected_2x)
                 finally:
                     if display is not None:
                         display.close()

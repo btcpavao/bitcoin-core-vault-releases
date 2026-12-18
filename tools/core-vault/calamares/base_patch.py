@@ -469,6 +469,54 @@ def patch(src, header, *, check_only=False):
 
     # Global header with 3-step indicator and installer-specific navigation labels.
     c=texts['ui/CalamaresWindow.cpp']
+    c=once(c,'static QSize\ndesktopSize( QWidget* w )',r'''#include <QFileInfo>
+#include <QImageReader>
+#include <QtMath>
+
+static QPixmap coreOfflineCrispPixmap(const QString& fallbackPngPath, int logicalW, int logicalH, qreal dpr)
+{
+    const qreal safeDpr = dpr > 1.0 ? dpr : 1.0;
+    const int physW = qMax(1, qRound(logicalW * safeDpr));
+    const int physH = qMax(1, qRound(logicalH * safeDpr));
+    QString assetPath = fallbackPngPath;
+    if (assetPath.endsWith(QStringLiteral(".png"))) {
+        const QString svgPath = assetPath.left(assetPath.size() - 4) + QStringLiteral(".svg");
+        if (QFileInfo::exists(svgPath))
+            assetPath = svgPath;
+    }
+    QImageReader reader(assetPath);
+    if (reader.canRead()) {
+        const QSize natural = reader.size();
+        if (natural.isValid() && !natural.isEmpty()) {
+            const qreal aspect = static_cast<qreal>(natural.width()) / natural.height();
+            int fitW = physW;
+            int fitH = physH;
+            if (static_cast<qreal>(physW) / physH > aspect) {
+                fitW = qMax(1, qRound(physH * aspect));
+            } else {
+                fitH = qMax(1, qRound(physW / aspect));
+            }
+            if (assetPath.endsWith(QStringLiteral(".svg")))
+                reader.setScaledSize(QSize(fitW * 4, fitH * 4));
+            QImage image = reader.read();
+            if (!image.isNull()) {
+                QPixmap pm = QPixmap::fromImage(
+                    image.scaled(fitW, fitH, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+                pm.setDevicePixelRatio(safeDpr);
+                return pm;
+            }
+        }
+    }
+    QPixmap fallback(fallbackPngPath);
+    if (fallback.isNull())
+        return fallback;
+    QPixmap pm = fallback.scaled(physW, physH, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    pm.setDevicePixelRatio(safeDpr);
+    return pm;
+}
+
+static QSize
+desktopSize( QWidget* w )''','crisp logo helper')
     original_body=c[c.index('    const Calamares::Branding* const branding =',c.index('getWidgetSidebar(')):c.index('static QWidget*\ngetWidgetNavigation(')]
     if not original_body.rstrip().endswith('}'):
         raise RuntimeError('Unexpected sidebar source shape')
@@ -480,8 +528,9 @@ def patch(src, header, *, check_only=False):
 
     auto* logo = new QLabel(box);
     logo->setAlignment(Qt::AlignCenter);
-    logo->setPixmap(QPixmap("/etc/calamares/branding/core-offline/bitcoin.png").scaled(
-        44, 44, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    logo->setPixmap(coreOfflineCrispPixmap(
+        QStringLiteral("/etc/calamares/branding/core-offline/bitcoin.png"),
+        44, 44, box->devicePixelRatioF()));
     layout->addWidget(logo);
 
     auto* title = new QLabel(QStringLiteral("Bitcoin Core Vault"), box);
@@ -559,8 +608,9 @@ def patch(src, header, *, check_only=False):
 
     auto* footerLogo = new QLabel(navigation);
     footerLogo->setAlignment(Qt::AlignCenter);
-    footerLogo->setPixmap(QPixmap("/etc/calamares/branding/core-offline/debian.png").scaled(
-        28, 28, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    footerLogo->setPixmap(coreOfflineCrispPixmap(
+        QStringLiteral("/etc/calamares/branding/core-offline/debian.png"),
+        28, 28, navigation->devicePixelRatioF()));
     frame->addWidget(footerLogo);
     auto* credit = new QLabel(QStringLiteral("Powered by Debian GNU/Linux"), navigation);
     credit->setAlignment(Qt::AlignCenter);

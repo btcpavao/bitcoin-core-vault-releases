@@ -29,8 +29,9 @@ public:
         auto* logo = new QLabel(footer);
         logo->setObjectName(QStringLiteral("coreVaultFooterLogo"));
         logo->setAlignment(Qt::AlignCenter);
-        logo->setPixmap(QPixmap("/etc/calamares/branding/core-offline/debian.png")
-                        .scaled(40,49,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+        logo->setPixmap(coreOfflineCrispPixmap(
+            QStringLiteral("/etc/calamares/branding/core-offline/debian.png"),
+            40, 49, footer->devicePixelRatioF()));
         f->addWidget(logo);
         auto* text = new QLabel(QStringLiteral("Powered by Debian GNU/Linux"),footer);
         text->setObjectName(QStringLiteral("coreOfflineDebianCredit"));
@@ -466,11 +467,55 @@ def self_test():
 #include <QLineEdit>
 #include <QComboBox>
 #include <QFile>
+#include <QFileInfo>
+#include <QImageReader>
 #include <QPixmap>
 #include <QStyle>
+#include <QtMath>
 #include <QVariant>
 #include <iostream>
 #include <stdexcept>
+static QPixmap coreOfflineCrispPixmap(const QString& fallbackPngPath, int logicalW, int logicalH, qreal dpr)
+{
+    const qreal safeDpr = dpr > 1.0 ? dpr : 1.0;
+    const int physW = qMax(1, qRound(logicalW * safeDpr));
+    const int physH = qMax(1, qRound(logicalH * safeDpr));
+    QString assetPath = fallbackPngPath;
+    if (assetPath.endsWith(QStringLiteral(".png"))) {
+        const QString svgPath = assetPath.left(assetPath.size() - 4) + QStringLiteral(".svg");
+        if (QFileInfo::exists(svgPath))
+            assetPath = svgPath;
+    }
+    QImageReader reader(assetPath);
+    if (reader.canRead()) {
+        const QSize natural = reader.size();
+        if (natural.isValid() && !natural.isEmpty()) {
+            const qreal aspect = static_cast<qreal>(natural.width()) / natural.height();
+            int fitW = physW;
+            int fitH = physH;
+            if (static_cast<qreal>(physW) / physH > aspect) {
+                fitW = qMax(1, qRound(physH * aspect));
+            } else {
+                fitH = qMax(1, qRound(physW / aspect));
+            }
+            if (assetPath.endsWith(QStringLiteral(".svg")))
+                reader.setScaledSize(QSize(fitW * 4, fitH * 4));
+            QImage image = reader.read();
+            if (!image.isNull()) {
+                QPixmap pm = QPixmap::fromImage(
+                    image.scaled(fitW, fitH, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+                pm.setDevicePixelRatio(safeDpr);
+                return pm;
+            }
+        }
+    }
+    QPixmap fallback(fallbackPngPath);
+    if (fallback.isNull())
+        return fallback;
+    QPixmap pm = fallback.scaled(physW, physH, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    pm.setDevicePixelRatio(safeDpr);
+    return pm;
+}
 '''+shell_test+NAVIGATION+PROGRESS+r'''
 static void require(bool v,const char* message) {if(!v) throw std::runtime_error(message);}
 static QLabel* heading(const QString& text,const char* name,QWidget* parent) {
@@ -481,7 +526,7 @@ static QWidget* installerHeader(const QString& branding) {
     auto* box=new QWidget; auto* l=new QVBoxLayout(box);
     l->setContentsMargins(16,0,16,0); l->setSpacing(4);
     auto* logo=new QLabel(box); logo->setAlignment(Qt::AlignCenter);
-    logo->setPixmap(QPixmap(branding+"/bitcoin.png").scaled(44,44,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+    logo->setPixmap(coreOfflineCrispPixmap(branding+"/bitcoin.png",44,44,box->devicePixelRatioF()));
     l->addWidget(logo);
     auto* title=new QLabel("Bitcoin Core Vault",box); title->setObjectName("coreOfflineProductTitle");
     title->setAlignment(Qt::AlignCenter); l->addWidget(title);

@@ -29,7 +29,7 @@ if args.assets and not (args.preview or args.self_test):
     parser.error('--assets is only permitted for preview/self-test')
 
 from PySide6.QtCore import Qt, QSize, QTimer, QRect, QRectF, QPoint, QThread, Signal, Slot
-from PySide6.QtGui import QFont, QIcon, QPixmap, QImage, QPainter
+from PySide6.QtGui import QFont, QIcon, QPixmap, QImage, QImageReader, QPainter
 from PySide6.QtWidgets import (
     QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
     QPushButton, QScrollArea, QStyle, QVBoxLayout, QWidget,
@@ -78,25 +78,101 @@ def icon_bounds(image):
     return QRect(left, top, right-left+1, bottom-top+1), mass
 
 
-def optical_icon(icon, size=42):
+def resolve_vector_asset(path):
+    """Prefer sibling SVG vector artwork when shipped alongside a PNG fallback."""
+    candidate = Path(path)
+    svg = candidate.with_suffix('.svg')
+    return svg if svg.is_file() else candidate
+
+
+def render_crisp_pixmap(path, size, dpr=1.0):
+    """Rasterize vector or high-res logo cleanly at physical pixel resolution."""
+    resolved = resolve_vector_asset(path)
+    dpr = max(1.0, float(dpr or 1.0))
+    logical_w, logical_h = max(1, int(size[0])), max(1, int(size[1]))
+    phys_w = max(1, round(logical_w * dpr))
+    phys_h = max(1, round(logical_h * dpr))
+    if not resolved.is_file():
+        return QPixmap()
+
+    reader = QImageReader(str(resolved))
+    if reader.canRead():
+        natural = reader.size()
+        if natural.isValid() and not natural.isEmpty():
+            aspect = natural.width() / natural.height()
+            if phys_w / phys_h > aspect:
+                fit_h = phys_h
+                fit_w = max(1, round(phys_h * aspect))
+            else:
+                fit_w = phys_w
+                fit_h = max(1, round(phys_w / aspect))
+            if resolved.suffix.lower() == '.svg':
+                reader.setScaledSize(QSize(fit_w * 4, fit_h * 4))
+                image = reader.read()
+                if not image.isNull():
+                    image = image.scaled(fit_w, fit_h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+                    pixmap = QPixmap.fromImage(image)
+                    pixmap.setDevicePixelRatio(dpr)
+                    return pixmap
+            else:
+                image = reader.read()
+                if not image.isNull():
+                    image = image.scaled(fit_w, fit_h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+                    pixmap = QPixmap.fromImage(image)
+                    pixmap.setDevicePixelRatio(dpr)
+                    return pixmap
+
+    pix = QPixmap(str(resolved))
+    if pix.isNull():
+        return pix
+    scaled = pix.scaled(phys_w, phys_h, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    scaled.setDevicePixelRatio(dpr)
+    return scaled
+
+
+def _active_dpr():
+    app = QApplication.instance()
+    if app is None:
+        return 1.0
+    screen = app.primaryScreen()
+    return max(1.0, float(screen.devicePixelRatio() if screen else app.devicePixelRatio() or 1.0))
+
+
+def optical_icon(icon, size=42, dpr=None):
     # Some hicolor icons contain padding or only a small raster. Render high,
     # trim transparent padding, then scale the visible mark without distortion.
-    image = icon.pixmap(QSize(128, 128), QIcon.Normal, QIcon.Off).toImage()
+    render_dpr = max(2.0, float(_active_dpr() if dpr is None else dpr))
+    sample_px = round(64 * render_dpr)
+    image = icon.pixmap(QSize(sample_px, sample_px), QIcon.Normal, QIcon.Off).toImage()
     bounds, mass = icon_bounds(image)
-    out = QPixmap(size*2, size*2)
+    canvas_px = max(1, round(size * render_dpr))
+    out = QPixmap(canvas_px, canvas_px)
     out.fill(Qt.transparent)
     if bounds.isEmpty():
-        out.setDevicePixelRatio(2.0)
+        out.setDevicePixelRatio(render_dpr)
         return out
     image = image.copy(bounds)
     # Equal ink area where practical; cap each dimension to a common 38 px box.
-    scale = min(38/image.width(), 38/image.height(), math.sqrt(980/max(mass, 1)))
-    width, height = image.width()*scale, image.height()*scale
+    edge = size * (38 / 42)
+    ink = 980 * (size / 42)**2
+    if image.width() > 0 and image.height() > 0:
+        sample_scale = sample_px / 128.0
+        scale = min(
+            (edge * sample_scale) / image.width(),
+            (edge * sample_scale) / image.height(),
+            math.sqrt((ink * (sample_scale ** 2)) / max(mass, 1)),
+        )
+        width = image.width() * scale / sample_scale
+        height = image.height() * scale / sample_scale
+    else:
+        width = height = 0.0
     painter = QPainter(out)
     painter.setRenderHint(QPainter.SmoothPixmapTransform)
-    painter.drawImage(QRectF(size-width, size-height, width*2, height*2), image)
+    offset_x = (size - width) * 0.5 * render_dpr
+    offset_y = (size - height) * 0.5 * render_dpr
+    painter.drawImage(QRectF(offset_x, offset_y, width * render_dpr, height * render_dpr), image)
     painter.end()
-    out.setDevicePixelRatio(2.0)
+    out.setDevicePixelRatio(render_dpr)
     return out
 
 
@@ -109,15 +185,40 @@ def power_icon(restart):
     return QIcon(str(path))
 
 
+class CrispLogoLabel(QLabel):
+    def __init__(self, path, size, parent=None):
+        super().__init__(parent)
+        self._asset_path = Path(path)
+        self._logical_size = (int(size[0]), int(size[1]))
+        self._rendered_dpr = None
+        self.setAlignment(Qt.AlignCenter)
+        self.setFixedSize(*self._logical_size)
+        self._refresh_pixmap(force=True)
+
+    def _current_dpr(self):
+        return max(1.0, float(self.devicePixelRatioF() or _active_dpr()))
+
+    def _refresh_pixmap(self, force=False):
+        dpr = self._current_dpr()
+        if not force and self._rendered_dpr == dpr:
+            return
+        self._rendered_dpr = dpr
+        pix = render_crisp_pixmap(self._asset_path, self._logical_size, dpr=dpr)
+        if not pix.isNull():
+            self.setPixmap(pix)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._refresh_pixmap()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.DevicePixelRatioChange, QEvent.ScreenChangeInternal):
+            self._refresh_pixmap()
+
+
 def image_label(path, size):
-    label = QLabel()
-    label.setAlignment(Qt.AlignCenter)
-    label.setFixedSize(*size)
-    pix = QPixmap(str(path))
-    if not pix.isNull():
-        label.setPixmap(pix.scaled(*size, Qt.KeepAspectRatio,
-                                  Qt.SmoothTransformation))
-    return label
+    return CrispLogoLabel(path, size)
 
 
 TOOLS = [
@@ -366,7 +467,7 @@ class VaultHome(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(TITLE)
-        self.setWindowIcon(QIcon(str(ASSETS / 'bitcoin-ui.png')))
+        self.setWindowIcon(QIcon(str(resolve_vector_asset(ASSETS / 'bitcoin-ui.png'))))
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint |
                             Qt.WindowStaysOnBottomHint)
         self.setAttribute(Qt.WA_X11NetWmWindowTypeDesktop, True)
@@ -461,7 +562,7 @@ class VaultHome(QWidget):
         for tool in TOOLS:
             icon = icon_for(tool['icons'], tool['fallback'])
             if tool['title'] == 'Bitcoin Core':
-                custom = QIcon(str(ASSETS / 'bitcoin-ui.png'))
+                custom = QIcon(str(resolve_vector_asset(ASSETS / 'bitcoin-ui.png')))
                 if not custom.isNull():
                     icon = custom
             # Vault-owned transparent glyphs avoid the dark raster tiles in

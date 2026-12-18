@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 from pathlib import Path
 import hashlib,json,subprocess
-VERSION='3.3.14-1+corevault12multidisk1'
+VERSION='3.3.14-1+corevault13sharp1'
 INPUTS = (
     'tools/rebuild/inputs.env', 'tools/rebuild/InRelease.sha256', 'tools/rebuild/apt-pin-config.sh',
     'tools/rebuild/packages/build.sh', 'tools/rebuild/packages/compiler-entry.sh',
@@ -13,7 +13,7 @@ PATCH_INPUTS = ('base_patch.py', 'patch_calamares_source.py', 'CoreOfflineGuard.
                 'selection_binding_test.py', 'partition_focus_test.py', 'advanced_layout_test.py',
                 'shared/PartitionPage.h', 'shared/PartitionPage.cpp',
                 'shared/CoreOfflineGuard.h', 'shared/PlanMethods.cpp.inc', 'shared/Review.cpp.inc')
-BRANDING = ('stylesheet.qss', 'checkmark.svg', 'checkmark.png', 'bitcoin.png', 'debian.png',
+BRANDING = ('stylesheet.qss', 'checkmark.svg', 'checkmark.png', 'bitcoin.svg', 'debian.svg', 'bitcoin.png', 'debian.png',
             'spin-up.svg', 'spin-down.svg'
 )
 

@@ -86,18 +86,60 @@ def prepare(source, artifacts, *, branding=None):
 #include <QStyle>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QDir>
 #include <QScreen>
 #include <QPixmap>
+#include <QtMath>
 #include <QToolButton>
 #include <iostream>
 #include <stdexcept>
 static QString assetRoot;
 static QPixmap assetPixmap(QString path) {
     return QPixmap(path.replace("QA_ASSET_ROOT",assetRoot));
+}
+static QPixmap coreOfflineCrispPixmap(QString path, int logicalW, int logicalH, qreal dpr) {
+    const qreal safeDpr = dpr > 1.0 ? dpr : 1.0;
+    const int physW = qMax(1, qRound(logicalW * safeDpr));
+    const int physH = qMax(1, qRound(logicalH * safeDpr));
+    QString assetPath = path.replace("QA_ASSET_ROOT", assetRoot);
+    if (assetPath.endsWith(QStringLiteral(".png"))) {
+        const QString svgPath = assetPath.left(assetPath.size() - 4) + QStringLiteral(".svg");
+        if (QFileInfo::exists(svgPath))
+            assetPath = svgPath;
+    }
+    QImageReader reader(assetPath);
+    if (reader.canRead()) {
+        const QSize natural = reader.size();
+        if (natural.isValid() && !natural.isEmpty()) {
+            const qreal aspect = static_cast<qreal>(natural.width()) / natural.height();
+            int fitW = physW;
+            int fitH = physH;
+            if (static_cast<qreal>(physW) / physH > aspect) {
+                fitW = qMax(1, qRound(physH * aspect));
+            } else {
+                fitH = qMax(1, qRound(physW / aspect));
+            }
+            if (assetPath.endsWith(QStringLiteral(".svg")))
+                reader.setScaledSize(QSize(fitW * 4, fitH * 4));
+            QImage image = reader.read();
+            if (!image.isNull()) {
+                QPixmap pm = QPixmap::fromImage(
+                    image.scaled(fitW, fitH, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+                pm.setDevicePixelRatio(safeDpr);
+                return pm;
+            }
+        }
+    }
+    QPixmap fallback(assetPixmap(path));
+    if (fallback.isNull())
+        return fallback;
+    QPixmap pm = fallback.scaled(physW, physH, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    pm.setDevicePixelRatio(safeDpr);
+    return pm;
 }
 ''' + shell + nav + "\nstatic QWidget* installerHeader(QWidget* parent) {\n" + header + r'''
 struct FakeCore {

@@ -416,6 +416,10 @@ QAbstractScrollArea::corner {{ background:{p['scroll_track']}; border:none; }}
 QMessageBox {{ background:{p['modal']}; color:{p['text']}; }}
 QMessageBox QLabel {{ background:transparent; color:{p['text']}; }}
 QMessageBox QPushButton {{ min-width:96px; }}
+QFrame#HoverPopup {{
+    background:{p['hover_popup_bg']}; border:1px solid {p['hover_popup_border']}; border-radius:8px;
+}}
+QLabel#HoverText {{ background:transparent; color:{p['text']}; font-size:12px; }}
 QToolTip {{ background:{p['hover_popup_bg']}; color:{p['text']}; border:1px solid {p['hover_popup_border']}; }}
 """
 
@@ -511,7 +515,8 @@ th, td {{ padding:9px; border-color:{p['doc_table_border']}; }}
 
 
 def window_icon() -> QIcon:
-    path = branding_path('bitcoin-ui.png')
+    svg = branding_path('bitcoin-ui.svg')
+    path = svg if svg.is_file() else branding_path('bitcoin-ui.png')
     return QIcon(str(path)) if path.is_file() else QIcon()
 
 
