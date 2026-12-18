@@ -103,6 +103,14 @@ def main():
             assert not hasattr(window, 'demo') and not hasattr(window, 'layer_buttons'), 'legacy layer toolbar present'
             hub_cards = window.viewer.widget().findChildren(QFrame, 'HubCard')
             assert len(hub_cards) >= 5, (section, 'expected glance + topic cards')
+            if section == 'Start here: Vault & Node':
+                assert window.viewer.widget().findChild(QFrame, 'GuideJumpStrip') is not None
+                assert len(window.viewer.widget().findChildren(QFrame, 'GuidePhaseStrip')) == 4
+                assert len(window.viewer.widget().findChildren(QFrame, 'GuideCallout')) >= 8
+                for scope_lbl in ('OFFLINE VAULT · RAM', 'ONLINE NODE', 'COMPARE: VAULT ↔ NODE'):
+                    assert scope_lbl in text, (section, 'missing scope pill', scope_lbl)
+            else:
+                assert window.viewer.widget().findChild(QFrame, 'GuideVisualSummary') is not None, (section, 'missing visual summary card')
             if output and width == 1366:
                 slug = section.lower().replace(' / ', '-').replace(' & ', '-').replace(' ', '-')
                 window.grab().save(str(output / (slug + '.png')))
@@ -145,6 +153,13 @@ def main():
     settle()
     assert window.viewer.horizontalScrollBar().maximum() == 0
     assert window.viewer.widget().findChild(QFrame, 'GuideDiagramCanvas') is None
+    assert window.viewer.widget().findChild(QFrame, 'GuideJumpStrip') is not None
+    # Verify jump button scrolls to Phase 4 cleanly
+    from PySide6.QtWidgets import QPushButton
+    p4_btn = next(b for b in window.viewer.widget().findChildren(QPushButton) if 'Phase 4' in b.text())
+    p4_btn.click()
+    settle()
+    assert window.viewer.verticalScrollBar().value() > 0, 'Phase 4 jump did not scroll'
     window.reload_theme('dark')
     settle()
 

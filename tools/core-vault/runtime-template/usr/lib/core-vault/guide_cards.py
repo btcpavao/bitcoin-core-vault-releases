@@ -637,3 +637,537 @@ def parse_section_blocks(html_source: str) -> list[dict]:
     parser.feed(html_source)
     parser.close()
     return parser.topics
+
+
+START_HERE_PHASES = {
+    '1. Prepare the two computers and backup media': {
+        'id': 'phase1', 'num': 1, 'total': 4,
+        'title': 'Offline Setup, Keys & Encrypted Signing Wallet',
+        'subtitle': 'Steps 01–04 · Offline Vault',
+        'tone': 'accent',
+    },
+    '5. Create the whole-file encrypted backup': {
+        'id': 'phase2', 'num': 2, 'total': 4,
+        'title': 'Whole-File GPG Backup & Recovery Verification',
+        'subtitle': 'Steps 05–07 · Offline Vault',
+        'tone': 'ok',
+    },
+    '8. Export a public watch-only wallet from Vault': {
+        'id': 'phase3', 'num': 3, 'total': 4,
+        'title': 'Watch-Only Pairing & Address Verification',
+        'subtitle': 'Steps 08–10 · Vault → Transfer USB → Node',
+        'tone': 'info',
+    },
+    '11. Prepare an unsigned PSBT on Node': {
+        'id': 'phase4', 'num': 4, 'total': 4,
+        'title': 'Air-Gapped PSBT Signing & Broadcast',
+        'subtitle': 'Steps 11–13 · Node ↔ Vault',
+        'tone': 'accent',
+    },
+}
+
+START_HERE_TOPICS = {
+    'Overview': {
+        'icon': 'shield',
+        'clean_title': 'Overview — How Offline Vault & Online Node Split the Work',
+        'pill': ('TWO-COMPUTER MODEL', 'accent'),
+        'anchor': 'overview',
+        'split_cards': [
+            ('accent', 'lock', 'Offline Bitcoin Core Vault',
+             '• Holds private spending keys only in RAM\n'
+             '• Creates & GPG-encrypts wallet backups\n'
+             '• Reviews recipients/change & signs PSBTs'),
+            ('neutral', 'usb', 'Removable Media Bridge',
+             '• Transfer USB: public watch-only.dat & .psbt\n'
+             '• Backup USB / Disc: offline .gpg archives only'),
+            ('info', 'eye', 'Online Bitcoin Core Node',
+             '• Syncs blockchain & checks balances\n'
+             '• Imports public watch-only.dat\n'
+             '• Builds unsigned PSBTs & broadcasts'),
+        ],
+        'callout': ('alert', 'alert', 'Golden Separation Rule',
+                    'Never copy an original signing wallet.dat, a decrypted signing backup, or Core/GPG passphrases onto the Transfer USB or the online Node.'),
+    },
+    '1. Prepare the two computers and backup media': {
+        'step_num': '01', 'icon': 'chip',
+        'clean_title': 'Prepare the two computers and backup media',
+        'scope': 'vault',
+        'tiles': [
+            (None, 'backup', '2+ Backup Media', 'Independent USB drives, or USB + CD/DVD/M-DISC. Two folders on one USB are not independent redundancy.'),
+            (None, 'edit', 'Separate Secret Records', 'Keep redundant paper/offline records for Core passphrase and GPG passphrase separately from files.'),
+            (None, 'usb', '1 Dedicated Transfer USB', 'Clearly labelled drive used exclusively to move public watch-only.dat and .psbt files.'),
+        ],
+        'callout': ('warn', 'shield', 'RAM Session & Physical Boot Boundary',
+                    'Active wallets and Private Workspace stay in RAM in both Live and installed Vault. Installed Vault boots from disk without Secure Boot verification — keep the machine physically secure or boot a verified image on write-protected media. Always test end-to-end with a disposable test wallet first.'),
+    },
+    '2. Generate the Bitcoin Core wallet passphrase': {
+        'step_num': '02', 'icon': 'key',
+        'clean_title': 'Generate the Bitcoin Core wallet passphrase',
+        'scope': 'vault',
+        'action': ('Open KeePassXC…', ['/usr/local/bin/core-vault-keepassxc']),
+        'menu': (('Home', 'KeePassXC', 'Passphrase Generator'), '6 EFF Words · ~77.5 bits'),
+        'tiles': [
+            ('ok', 'check', 'Role: Core Passphrase', 'Unlocks private keys for signing in Core. Copy exact words, order, spaces & case onto 2+ legible paper copies before clearing clipboard.'),
+            ('alert', 'alert', 'Keep Isolated', 'Never store this phrase alongside your .gpg files or your GPG backup passphrase records. Creating a KeePassXC database is optional.'),
+        ],
+    },
+    '3. Create and encrypt the signing wallet in Core': {
+        'step_num': '03', 'icon': 'btc',
+        'clean_title': 'Create and encrypt the signing wallet in Core',
+        'scope': 'vault',
+        'action': ('Open Bitcoin Core…', ['/usr/local/bin/core-vault-bitcoin']),
+        'menu': (('Bitcoin Core', 'File', 'Create Wallet'), 'Signing Wallet (Offline)'),
+        'tiles': [
+            ('ok', 'check', '[✓] Encrypt Wallet', 'Locks private signing keys with your Step 02 Core passphrase.'),
+            (None, None, '[☐] Disable Private Keys', 'Leave UNCHECKED for a signing wallet.'),
+            (None, None, '[☐] Make Blank Wallet', 'Leave UNCHECKED for normal wallet creation.'),
+        ],
+        'callout': ('info', 'lock', 'Existing Wallet Note & Core Encryption Scope',
+                    'For an existing unencrypted wallet, use Settings → Encrypt Wallet and take a new backup afterwards. Core encryption locks private keys only — addresses and history remain readable inside raw wallet.dat until Step 05 wraps the whole file in GPG.'),
+    },
+    '4. Generate a different GPG passphrase': {
+        'step_num': '04', 'icon': 'lock',
+        'clean_title': 'Generate a different GPG passphrase',
+        'scope': 'vault',
+        'action': ('Open KeePassXC…', ['/usr/local/bin/core-vault-keepassxc']),
+        'tiles': [
+            (None, 'key', 'SECRET A · STEP 02', 'Core Passphrase → Unlocks signing keys inside Core.'),
+            ('accent', 'lock', 'SECRET B · NEW INDEPENDENT PHRASE', 'GPG Passphrase → Opens outer .gpg backup archive.'),
+        ],
+        'callout': ('alert', 'alert', 'Strict Secret Separation',
+                    'Generate a brand-new random phrase — never reuse Secret A or make a minor variation of it. Make redundant written copies labelled by role, and never leave the only copy inside RAM.'),
+    },
+    '5. Create the whole-file encrypted backup': {
+        'step_num': '05', 'icon': 'backup',
+        'clean_title': 'Create the whole-file encrypted backup',
+        'scope': 'vault',
+        'action': ('Open Wallet Backup…', ['/usr/local/bin/core-vault-wallet-backup']),
+        'menu': (('Home', 'Wallet Backup', '1 GPG Layer'), 'Neutral filename: archive-01.gpg'),
+        'pipeline': ('ok', [
+            ('1', 'Consistent Snapshot', 'Core backupwallet or RO SQLite copy'),
+            ('2', 'AES-256 CFB + MDC', 'Encrypts complete wallet.dat payload'),
+            ('3', 'RAM Round-Trip Check', 'Decrypts & byte-compares copy'),
+            ('4', 'Destination Check', 'Verifies saved USB / RAM bytes'),
+        ]),
+        'callout': ('ok', 'shield', 'Result = 3 Separate Logical Components',
+                    '1) Encrypted .gpg file  ·  2) GPG passphrase (opens .gpg to still-Core-encrypted wallet.dat)  ·  3) Core passphrase (unlocks signing inside Core).'),
+    },
+    '6. Duplicate the encrypted file on independent media': {
+        'step_num': '06', 'icon': 'usb',
+        'clean_title': 'Duplicate the encrypted file on independent media',
+        'scope': 'media',
+        'action': ('Open Files…', ['thunar', '/home/vault/Private Workspace']),
+        'tiles': [
+            (None, 'usb', 'Path A: Independent USB Drives', 'Use Files to copy the verified .gpg onto 2+ physical drives, verify filename & size, and Eject before unplugging.'),
+            (None, 'disc', 'Path B: Optical Disc (Brasero)', 'Use Brasero → Data project, burn verified .gpg only, then read disc back and test decryption.'),
+        ],
+        'callout': ('warn', 'alert', 'Private Workspace Is Temporary',
+                    'A verified backup left solely in Private Workspace disappears at shutdown. Place file copies and passphrase groups in independent physical locations.'),
+    },
+    '7. Prove recovery before sending significant funds': {
+        'step_num': '07', 'icon': 'decrypt',
+        'clean_title': 'Prove recovery before sending significant funds',
+        'scope': 'vault',
+        'action': ('Open Decrypt Backup…', ['/usr/bin/core-vault-backup', 'decrypt']),
+        'pipeline': ('ok', [
+            ('1', 'Decrypt External Copy', 'Decrypt Backup → GPG phrase → Private Workspace'),
+            ('2', 'Restore in Core', 'File → Restore Wallet under new test name'),
+            ('3', 'Match & Sign Test', 'Verify receive addresses & test signing in Step 11–13'),
+        ]),
+    },
+    '8. Export a public watch-only wallet from Vault': {
+        'step_num': '08', 'icon': 'eye',
+        'clean_title': 'Export a public watch-only wallet from Vault',
+        'scope': 'vault',
+        'action': ('Open Bitcoin Core…', ['/usr/local/bin/core-vault-bitcoin']),
+        'menu': (('Vault Bitcoin Core', 'File', 'Export watch-only wallet'), 'watch-only.dat (0 private keys)'),
+        'callout': ('warn', 'alert', 'Privacy & Filename Check Before Transfer',
+                    'Save directly to the Transfer USB or stage in Private Workspace. watch-only.dat exports address labels, notes & history — keep passphrases out of labels and confirm you copied watch-only.dat, NOT the signing wallet.dat.'),
+    },
+    '9. Import the public wallet on Bitcoin Core Node': {
+        'step_num': '09', 'icon': 'btc',
+        'clean_title': 'Import the public wallet on Bitcoin Core Node',
+        'scope': 'node',
+        'menu': (('Online Node (Core 32.1+)', 'File', 'Restore Wallet', 'watch-only.dat'), 'Public Watch-Only'),
+        'tiles': [
+            (None, 'check', '1. Blockchain Validation', 'Let Node sync headers and validate blocks to the chain tip.'),
+            (None, 'eye', '2. Complete Wallet Scan', 'Unfinished scans or pruned history ≠ verified balance. Never enter Vault passphrases on Node.'),
+        ],
+    },
+    '10. Obtain and verify a receiving address': {
+        'step_num': '10', 'icon': 'shield',
+        'clean_title': 'Obtain and verify a receiving address',
+        'scope': 'both',
+        'tiles': [
+            ('info', 'eye', 'On Online Node', 'Open Receive → Create new receiving address (verify network and selected wallet name).'),
+            ('accent', 'lock', 'Compare on Offline Vault', 'Independently match every character at the exact same address index before depositing significant funds.'),
+        ],
+        'callout': ('alert', 'alert', 'Diverged Address Counters Rule',
+                    'If extra requests advanced the address index on one side, stop and reconcile the matching address/index rather than assuming two different addresses are equivalent. Start with a small test deposit.'),
+    },
+    '11. Prepare an unsigned PSBT on Node': {
+        'step_num': '11', 'icon': 'psbt',
+        'clean_title': 'Prepare an unsigned PSBT on Node',
+        'scope': 'node',
+        'menu': (('Node Watch-Only Wallet', 'Send', 'Create Unsigned', 'Save .psbt'), 'Transfer only .psbt to Vault'),
+        'callout': ('info', 'psbt', 'Zero Spending Authority Online',
+                    'Create Unsigned packages proposed recipients, amounts, UTXOs, and fee into a portable .psbt without spending or broadcasting. Copy the file to the Transfer USB before shutting down RAM.'),
+    },
+    '12. Review and sign the PSBT offline in Vault': {
+        'step_num': '12', 'icon': 'key',
+        'clean_title': 'Review and sign the PSBT offline in Vault',
+        'scope': 'vault',
+        'action': ('Open Bitcoin Core…', ['/usr/local/bin/core-vault-bitcoin']),
+        'menu': (('Restore Signing Wallet', 'File › Load PSBT from file…', 'Sign Tx (Core Phrase)', 'payment-signed.psbt'), 'Offline RAM Only'),
+        'tiles': [
+            ('alert', 'eye', '1. Recipients', 'Verify exact addresses against independent payment source'),
+            ('alert', 'btc', '2. Amounts', 'Verify exact amounts leaving your wallet'),
+            ('alert', 'chip', '3. Miner Fee', 'Inspect exact fee before signing'),
+            ('alert', 'shield', '4. Change Output', 'Confirm Core recognizes change as your own wallet'),
+        ],
+        'callout': ('alert', 'alert', 'Never Trust an Unsigned Online File Blindly',
+                    'A file arriving from your Node is not a reason to skip review. Sign with your Core passphrase only after inspecting every output, save onto the Transfer USB, and keep signing keys strictly offline.'),
+    },
+    '13. Return to Node and broadcast': {
+        'step_num': '13', 'icon': 'check',
+        'clean_title': 'Return to Node and broadcast',
+        'scope': 'node',
+        'menu': (('Online Node Core', 'File › Load PSBT from file…', 'Review', 'Broadcast Tx'), 'Track Block Confirmations'),
+        'callout': ('warn', 'power', 'Broadcast ≠ Finality & Vault RAM Cleanup',
+                    'Follow the transaction in Node Core until it reaches required confirmations. On Vault, save any new backup or notes outside RAM before Restart or Finish & Shut Down (warnings do not prove a recoverable backup exists).'),
+    },
+    'Which tool does which part?': {
+        'icon': 'settings',
+        'clean_title': 'Which tool does which part?',
+        'pill': ('TOOL ROLES', 'neutral'),
+        'anchor': 'tools',
+    },
+}
+
+CHAPTER_VISUALS = {
+    'Backup components & storage': {
+        'type': 'components',
+        'matrix_title': 'Six Physical Copies Across Three Independent Logical Components',
+        'matrix_rows': [
+            ('backup', '1. Encrypted .gpg File', 'F1 (Loc A) + F2 (Loc B)', 'Complete wallet database wrapped in AES-256 CFB + MDC'),
+            ('lock', '2. GPG Passphrase', 'G1 (Loc C) + G2 (Loc D)', 'Unlocks outer .gpg container to reveal inner wallet.dat'),
+            ('key', '3. Core Passphrase', 'C1 (Loc E) + C2 (Loc F)', 'Unlocks private spending keys for Sign Tx after recovery'),
+        ],
+        'compare_left': ('ok', 'shield', 'What One Isolated Component Hides', [
+            'Encrypted .gpg file alone exposes zero addresses, balances, or history',
+            'Isolated passphrase reveals no wallet, address, balance, or key',
+            'No single component alone enables spending',
+        ]),
+        'compare_right': ('info', 'lock', 'Why GPG + Core Together?', [
+            'Core encrypts ONLY private keys — public addresses/labels stay readable in raw wallet.dat',
+            'Outer GPG locks the ENTIRE file with RFC 4880 AES-256 CFB+MDC',
+            'Adding a 2nd GPG layer creates 4 logical components (outer file + GPG A + GPG B + Core)',
+        ]),
+    },
+    'Home & keyboard': {
+        'type': 'keycaps',
+        'title': 'Keyboard Shortcuts & Desktop Controls',
+        'keys': [
+            ('F12', 'Toggle Home / return to open tool windows'),
+            ('Tab / Shift+Tab', 'Move keyboard focus across launcher cards & footer'),
+            ('Space', 'Activate highlighted launcher or footer button'),
+            ('Esc', 'Cancel power prompt & stay safely on desktop'),
+        ],
+        'callout': ('warn', 'alert', 'Live RAM Reminder Notice Behavior',
+                    'Appears below cards whenever files exist in ~/.bitcoin, Private Workspace, or working folders. Clearing an app or taking a backup never removes the reminder while RAM files remain — and no reminder never proves editor tabs were saved.'),
+        'tiles': [
+            ('settings', 'Display Settings', 'Resolution, mirror/extend screens, scale, Dark/Light appearance (15s Revert safety).'),
+            ('edit', 'Keyboard & Mouse', 'Layout, key repeat, Num Lock startup, pointer acceleration/natural scrolling.'),
+            ('power', 'Date & Time', 'Offline timezone & manual hardware clock adjustment (zero NTP / network calls).'),
+            ('backup', 'Export / Import Device JSON', 'Transfer display, keyboard & pointer preferences on USB without wallets or timestamps.'),
+        ],
+    },
+    'Bitcoin Core': {
+        'type': 'pipeline',
+        'callout': ('info', 'shield', 'Bubblewrap + Read-Only Root Sandbox (/usr/local/bin/bitcoin-qt)',
+                    'Bitcoin Core runs inside bwrap with / mounted read-only, networking disabled (-networkactive=0 -maxconnections=0 -dns=0), and writable storage restricted solely to RAM under /home/vault/.bitcoin.'),
+        'flow': [
+            ('1', 'Create / Restore Wallet', 'Signing wallet database lives in volatile RAM'),
+            ('2', 'Encrypt Keys (Core)', 'Lock signing authority with Core passphrase'),
+            ('3', 'Export watch-only.dat', 'Public copy goes to Node over Transfer USB'),
+            ('4', 'Review & Sign PSBTs', 'Verify every output offline before signing'),
+        ],
+    },
+    'KeePassXC': {
+        'type': 'pipeline',
+        'callout': ('ok', 'key', '10-Second Clipboard Auto-Clear & No-Database Generator Mode',
+                    'Vault launches KeePassXC ready on the 6-word EFF Diceware passphrase generator with network checks/history disabled and 120s database lock.'),
+        'flow': [
+            ('1', 'Choose Word Count', '6 EFF words (~77.5 bits) default'),
+            ('2', 'Generate Fresh Phrase', 'Do not edit or personalize random words'),
+            ('3', 'Paste Within 10s', 'Clipboard auto-clears after 10 seconds'),
+            ('4', 'Verify Paper Copies', 'Write 2+ legible records before closing'),
+        ],
+    },
+    'Brasero': {
+        'type': 'pipeline',
+        'callout': ('warn', 'disc', 'Diagnostic Command If External Writer Is Missing',
+                    'Connect external writers directly to powered USB ports and run core-vault-optical-diagnostics > "$HOME/Private Workspace/optical-report.json" in Terminal.'),
+        'flow': [
+            ('1', 'Verify .gpg Backup', 'Never burn decrypted wallets or passphrases'),
+            ('2', 'Brasero → Data project', 'Add already-verified encrypted .gpg files'),
+            ('3', 'Burn CD / DVD / M-DISC', 'Use matching writer and archival media'),
+            ('4', 'Read Back & Test', 'Test actual Decrypt Backup from finished disc'),
+        ],
+    },
+    'Print & Labels': {
+        'type': 'pipeline',
+        'callout': ('alert', 'alert', 'Templates Omit Secrets Intentionally',
+                    'Built-in labels provide Backup Name, Date, Copy # and Location fields. Printers can retain internal memory/spools — avoid printing secrets casually.'),
+        'flow': [
+            ('1', 'Select Template', 'Recovery Instructions or Media Label'),
+            ('2', 'Neutral Identifiers', 'Label copies/dates without wallet balances'),
+            ('3', 'Local USB Printer Only', 'Network printing is disabled; spools stay in RAM'),
+            ('4', 'Store Outside .gpg', 'Keep clear guide reachable by trusted heirs'),
+        ],
+    },
+    'Files': {
+        'type': 'components',
+        'matrix_title': 'Shared Places Sidebar Across Files, Core, KeePassXC & Editor',
+        'matrix_rows': [
+            ('btc', 'Bitcoin Core (RAM)', '/home/vault/.bitcoin', 'Active Core wallets & settings — temporary RAM storage'),
+            ('folder', 'Private Workspace (RAM)', '/home/vault/Private Workspace', 'Staging folder for decrypted backups, PSBTs & notes — cleared at shutdown'),
+            ('usb', 'USB Media', 'Mounted removable drives', 'Persistent external transfer & backup drives (always Eject before unplugging)'),
+        ],
+        'compare_left': ('ok', 'backup', 'Encrypt Packaging Rules (Right-Click)', [
+            'Single supported wallet.dat → encrypted directly without TAR',
+            'Folders or multi-file selections → validated TAR first, then GPG',
+            'Double-click any .gpg → launches Decrypt Backup directly',
+        ]),
+        'compare_right': ('alert', 'alert', 'Quick Delete vs Secure Delete', [
+            'Quick Delete: unlinks immediately without overwriting',
+            'Secure Delete: 3× random overwrite before unlinking regular files',
+            'Flash/SSD wear-leveling may keep older data blocks outside OS control',
+        ]),
+    },
+    'Editor': {
+        'type': 'pipeline',
+        'callout': ('info', 'edit', 'Plain-Text Inheritance Guide Checklist',
+                    'Describe backup filenames (.gpg), GPG layer counts, required open-source tools, and physical locations without putting every required secret in one file.'),
+        'flow': [
+            ('1', 'Draft Instructions in RAM', 'List components & independent holders'),
+            ('2', 'Keep Secrets Separate', 'Never put all passphrases inside the guide'),
+            ('3', 'Encrypt Sensitive Notes', 'Wrap sensitive drafts before saving externally'),
+            ('4', 'Copy to External Media', 'Private Workspace disappears on power-off'),
+        ],
+    },
+    'Terminal': {
+        'type': 'pipeline',
+        'callout': ('neutral', 'terminal', 'Everyday Custody Requires Zero Terminal Usage',
+                    'Use Terminal only for optical diagnostics or rehearsing manual GnuPG + TAR fallback recovery inside Private Workspace (mode 0700 tmpfs).'),
+        'flow': [
+            ('1', 'umask 077 Always', 'Keep temporary recovered files owner-only'),
+            ('2', 'Work in RAM tmpfs', 'Avoid persistent Downloads/host paths'),
+            ('3', 'Interactive GPG Prompts', 'Never pass secrets in CLI flags or env vars'),
+            ('4', 'Check Exit Codes (&&)', 'Stop immediately if GPG reports any error'),
+        ],
+    },
+    'Private Workspace': {
+        'type': 'components',
+        'matrix_title': 'Vault Storage Boundary — Volatile RAM vs Installed Disk vs External Media',
+        'matrix_rows': [
+            ('chip', '/home/vault & Private Workspace', 'tmpfs (RAM, no swap)', 'Active wallets, decrypted files, KeePassXC, PSBTs — wiped on power-off'),
+            ('settings', 'Internal SSD (Installed Vault)', 'Persistent allowlist only', 'Read-only OS image + validated display/input/appearance/timezone prefs ONLY'),
+            ('usb', 'Removable USB / Optical Disc', 'External media', 'Persistent .gpg backups, watch-only.dat & signed .psbt files'),
+        ],
+        'compare_left': ('alert', 'power', 'Lost on Restart / Shutdown / Power Cut', [
+            '~/.bitcoin/wallets (active Core wallet.dat)',
+            'Recovered files & folders in Private Workspace',
+            'Unsaved Editor notes & KeePassXC clipboard state',
+        ]),
+        'compare_right': ('ok', 'usb', 'Survives Session End', [
+            'Verified .gpg backups copied to external USB / discs',
+            'Signed .psbt & watch-only.dat saved onto Transfer USB',
+            'Confirmed Display/Theme/Input settings (installed Vault)',
+        ]),
+    },
+    'USB & optical media': {
+        'type': 'pipeline',
+        'callout': ('accent', 'usb', 'Physically Separate Transfer Media from Encrypted Backups',
+                    'Transfer USBs move public watch-only.dat and .psbt files between Node and Vault; Encrypted Backup USBs/Discs remain strictly offline forever.'),
+        'flow': [
+            ('1', 'Transfer USB (Node ↔ Vault)', 'Public watch-only.dat & .psbt files only'),
+            ('2', 'Backup Media (Offline)', 'Multiple .gpg copies on separate drives/discs'),
+            ('3', 'Refresh via USB Media', 'Reopen Qt file choosers or pick USB Media'),
+            ('4', 'Files → Eject/Unmount', 'Close locking apps before unplugging drives'),
+        ],
+    },
+    'Create & encrypt a wallet': {
+        'type': 'pipeline',
+        'callout': ('ok', 'check', 'Signing Wallet Dialog Options (Bitcoin Core → File → Create Wallet)',
+                    'Keep [✓] Encrypt Wallet checked (Core passphrase) and leave [☐] Disable Private Keys and [☐] Make Blank Wallet unchecked.'),
+        'flow': [
+            ('1', 'Generate Core Phrase', '6+ random EFF words in KeePassXC'),
+            ('2', 'Create & Encrypt in Core', 'Or Settings → Encrypt Wallet on existing'),
+            ('3', 'Generate GPG Phrase', 'Independent secret, never a minor variation'),
+            ('4', 'Wallet Backup + Drill', 'Create verified .gpg & test recovery'),
+        ],
+    },
+    'Generate a passphrase': {
+        'type': 'pipeline',
+        'callout': ('ok', 'key', 'Word Count Quick Reference (Large EFF Wordlist · 7,772–7,776 words)',
+                    '6 random words (~77.5 bits) is Vault’s starting default; 8 random words (~103.4 bits) adds extra offline brute-force margin. Never replace random words with quotes.'),
+        'flow': [
+            ('1', 'Open KeePassXC', 'Starts ready on 6-word EFF Passphrase mode'),
+            ('2', 'Generate Algorithmically', 'Keep exact word order, spaces & capitalization'),
+            ('3', 'Copy Promptly (<10s)', 'KeePassXC clears clipboard after 10 seconds'),
+            ('4', 'Record Redundantly', 'Separate phrase per GPG layer & Core wallet'),
+        ],
+    },
+    'How to choose a passphrase': {
+        'type': 'entropy',
+        'title': 'Visual Brute-Force Attack Model (10,000 GPUs · 14,800 guesses/s · US$0.89/GPU-hr)',
+        'bars': [
+            ('4 random words', '51.7 bits', 48, '~142 days · ~US$30.5M avg', 'Illustrated vs $100k', 'warn'),
+            ('5 random words', '64.6 bits', 70, '~3,036 years · ~US$237B avg', 'Strong margin', 'info'),
+            ('6 random words', '77.5 bits', 95, '~23.6M years · ~US$1.84Q avg', 'VAULT DEFAULT', 'ok'),
+        ],
+        'compare_left': ('warn', 'alert', '2× Four-Word Layers = Work ADDS (~2×)', [
+            'Attacker solves outer 4-word layer (~US$30.5M) first',
+            'Extracts inner layer, then solves inner 4-word layer (~US$30.5M)',
+            'Total ≈ US$61M / 285 days — NOT equal to one 8-word phrase',
+        ]),
+        'compare_right': ('ok', 'shield', 'Technical Format & Cryptographic Guardrails', [
+            'RFC 4880 AES-256 CFB with MDC integrity protection',
+            'Iterated-and-salted SHA-256 S2K count: 65,011,712 bytes',
+            'GPG layers guard confidentiality; use Bitcoin Multisig for spending policy',
+        ]),
+    },
+    'Backup & verify': {
+        'type': 'pipeline',
+        'callout': ('ok', 'check', 'Automatic End-to-End Verification Pipeline',
+                    'Consistent snapshot (Core RPC or RO SQLite) → OpenPGP AES-256 CFB+MDC → RAM round-trip decrypt & byte compare → destination verification without overwriting existing files.'),
+        'flow': [
+            ('1', 'Snapshot Wallet', 'Single wallet.dat direct or validated TAR'),
+            ('2', 'Encrypt Layers (1–16)', 'Max 256 MiB / 10,000 entries bounded to RAM'),
+            ('3', 'Round-Trip Verify', 'Decrypt & compare bytes in RAM before saving'),
+            ('4', 'Copy Outside RAM', 'USB/disc copies survive; test recovery yearly'),
+        ],
+    },
+    'Finish Private Session': {
+        'type': 'pipeline',
+        'callout': ('alert', 'power', 'Warning Process Only — NOT a Backup Verification Check',
+                    'Finish Private Session never asks for passphrases or inspects external media. Only you confirm backups are saved before restarting or shutting down.'),
+        'flow': [
+            ('1', 'Warning 1: RAM Notice', 'Keep session open is default safe choice'),
+            ('2', 'Warning 2: Final Confirm', 'Explains power/restart ends volatile workspace'),
+            ('3', '05:00 Cancellable Timer', 'Keep working, Cancel (Esc), or Act Now'),
+            ('4', 'Clean Core Stop + Wipe', 'Aborts cleanly if Core cannot exit yet'),
+        ],
+    },
+    'Sign a PSBT offline': {
+        'type': 'pipeline',
+        'callout': ('alert', 'eye', 'Mandatory 4-Point Inspection Before Clicking Sign Tx',
+                    'Never blindly trust an unsigned PSBT arriving from Node: inspect 1) Recipient addresses, 2) Exact amounts, 3) Fee, and 4) Every Change output belongs to YOUR own wallet.'),
+        'flow': [
+            ('1', 'Node: Create Unsigned', 'Build .psbt cleanly on watch-only wallet'),
+            ('2', 'USB → Private Workspace', 'Restore signing wallet in Vault offline RAM'),
+            ('3', 'Vault: Inspect & Sign Tx', 'Unlock with Core passphrase (not GPG phrase)'),
+            ('4', 'Node: Load & Broadcast', 'Save payment-signed.psbt & track confirmations'),
+        ],
+    },
+    'Recovery / inheritance': {
+        'type': 'components',
+        'matrix_title': 'Vault GUI Recovery vs Standard Open-Source GnuPG + Bitcoin Core Fallback',
+        'matrix_rows': [
+            ('decrypt', 'With Vault (Recommended GUI)', 'Decrypt Backup · Any Layer Order', 'Automatically matches supplied phrases per layer, checks integrity, writes wallet.dat to Private Workspace'),
+            ('terminal', 'Without Vault (Offline Linux)', 'mode-0700 tmpfs + gpg + tar', 'umask 077 && gpg --decrypt per layer; inspect tar --list paths for no ../ before extracting'),
+        ],
+        'compare_left': ('ok', 'check', 'Direct Single-Wallet Recovery (No TAR)', [
+            'Current single wallet.dat backups decrypt directly via gpg',
+            'Use Core → File → Restore Wallet on the final wallet.dat',
+            'Keep Core signing passphrase separately accessible for heirs',
+        ]),
+        'compare_right': ('warn', 'alert', 'Strict Validation & Paper Instructions', [
+            'Reject absolute paths, ../ traversal, or unexpected links in TAR',
+            'Stop immediately on ANY GPG authentication/integrity error',
+            'Store layer counts & locations outside the encrypted archive',
+        ]),
+    },
+    'Decrypt Backup': {
+        'type': 'pipeline',
+        'callout': ('ok', 'decrypt', 'Any-Order Passphrase Matching & Safe Destination Guards',
+                    'Existing destinations are never overwritten; failed or cancelled runs discard partial files automatically. Saving directly to USB writes unencrypted plaintext onto removable storage.'),
+        'flow': [
+            ('1', 'Add Passphrases', 'Enter external GPG secrets in any order'),
+            ('2', 'Private Workspace Target', 'Use ephemeral RAM for normal signing sessions'),
+            ('3', 'Check Every Layer', 'Direct wallet.dat, validated TAR, or 1-layer mode'),
+            ('4', 'Core → Restore Wallet', 'Select recovered wallet.dat in Bitcoin Core'),
+        ],
+    },
+    'Watch-Only Wallet in Bitcoin Core': {
+        'type': 'pipeline',
+        'callout': ('info', 'eye', 'Native Core 32.1 Export Replaces Legacy JSON Exporters',
+                    'Exports public descriptors, labels & transaction records with zero private keys into watch-only.dat on your Transfer USB.'),
+        'flow': [
+            ('1', 'Vault Core: Select Wallet', 'Choose the offline signing wallet'),
+            ('2', 'Export watch-only wallet', 'Check labels contain zero secret passphrases'),
+            ('3', 'Node Core: Restore Wallet', 'Import watch-only.dat (Bitcoin Core 32.1+)'),
+            ('4', 'Verify First Address', 'Match exact address index directly on Vault'),
+        ],
+    },
+}
+
+
+def topic_icon_for(title: str, default_icon: str = 'shield') -> str:
+    """Return a clean monochrome glyph id matching a topic heading."""
+    low = title.lower()
+    checks = (
+        ('psbt', 'psbt'),
+        ('watch-only', 'eye'),
+        ('receiving address', 'eye'),
+        ('passphrase', 'key'),
+        ('entropy', 'shield'),
+        ('brute force', 'alert'),
+        ('gpg', 'lock'),
+        ('encrypt', 'lock'),
+        ('decrypt', 'decrypt'),
+        ('backup', 'backup'),
+        ('recovery', 'decrypt'),
+        ('without vault', 'terminal'),
+        ('terminal', 'terminal'),
+        ('brasero', 'disc'),
+        ('optical', 'disc'),
+        ('printer', 'print'),
+        ('label', 'print'),
+        ('usb', 'usb'),
+        ('places', 'folder'),
+        ('delete', 'alert'),
+        ('eject', 'usb'),
+        ('clipboard', 'alert'),
+        ('keyboard', 'settings'),
+        ('settings', 'settings'),
+        ('reminder', 'chip'),
+        ('device preferences', 'usb'),
+        ('ram', 'chip'),
+        ('core', 'btc'),
+    )
+    for needle, icon in checks:
+        if needle in low:
+            return icon
+    return default_icon
+
+
+def table_row_icon_for(lead_text: str) -> str | None:
+    """Return an optional vector glyph id for a parsed table row lead cell."""
+    low = re.sub(r'<[^>]+>', '', lead_text).lower()
+    if 'bitcoin core' in low:
+        return 'btc'
+    if 'keepassxc' in low or 'core passphrase' in low or 'words' in low:
+        return 'key'
+    if 'gpg passphrase' in low:
+        return 'lock'
+    if '.gpg file' in low or 'wallet backup' in low:
+        return 'backup'
+    if 'files' in low or 'private workspace' in low:
+        return 'folder'
+    if 'brasero' in low or 'print' in low or 'editor' in low:
+        return 'disc'
+    if 'terminal' in low:
+        return 'terminal'
+    return None

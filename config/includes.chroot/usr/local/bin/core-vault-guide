@@ -18,7 +18,11 @@ from PySide6.QtWidgets import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/core-vault'))
-from guide_cards import CHAPTER_META, parse_section_blocks, tone_colors, vector_icon, vector_pixmap
+from guide_cards import (
+    CHAPTER_META, CHAPTER_VISUALS, START_HERE_PHASES, START_HERE_TOPICS,
+    parse_section_blocks, table_row_icon_for, tone_colors, topic_icon_for,
+    vector_icon, vector_pixmap,
+)
 from guide_content import SECTIONS
 from theme import app_stylesheet, configure_application, guide_document_style, load_theme, palette
 
@@ -59,10 +63,48 @@ def _plain(html_text: str) -> str:
     return unescape(_STRIP_TAGS.sub('', html_text))
 
 
+def _visual_search_text(section: str) -> str:
+    parts = []
+    if section == 'Start here: Vault & Node':
+        for phase in START_HERE_PHASES.values():
+            parts.extend((phase['title'], phase['subtitle']))
+        for spec in START_HERE_TOPICS.values():
+            parts.append(spec.get('clean_title', ''))
+            for card in spec.get('split_cards', ()):
+                parts.extend((card[2], card[3]))
+            for tile in spec.get('tiles', ()):
+                parts.extend((tile[2], tile[3]))
+            if spec.get('menu'):
+                parts.extend(spec['menu'][0])
+                parts.append(spec['menu'][1])
+            if spec.get('pipeline'):
+                for step in spec['pipeline'][1]:
+                    parts.extend((step[1], step[2]))
+            if spec.get('callout'):
+                parts.extend((spec['callout'][2], spec['callout'][3]))
+    spec = CHAPTER_VISUALS.get(section)
+    if spec:
+        parts.append(spec.get('matrix_title', spec.get('title', '')))
+        for row in spec.get('matrix_rows', ()):
+            parts.extend((row[1], row[2], row[3]))
+        for key in ('compare_left', 'compare_right'):
+            if key in spec:
+                parts.append(spec[key][2])
+                parts.extend(spec[key][3])
+        for bar in spec.get('bars', ()):
+            parts.extend((bar[0], bar[1], bar[3], bar[4]))
+        for step in spec.get('flow', ()):
+            parts.extend((step[1], step[2]))
+        if spec.get('callout'):
+            parts.extend((spec['callout'][2], spec['callout'][3]))
+    return ' '.join(p for p in parts if p)
+
+
 def _chapter_search_blob(section: str, html_source: str) -> str:
     meta = CHAPTER_META[section]
     glance = ' '.join(f'{t} {b}' for _, t, b in meta['glance'])
-    return f"{meta['num']} {section} {meta['group']} {meta['badge']} {meta['hero_title']} {meta['hero_body']} {glance} {_plain(html_source)}".lower()
+    extra = _visual_search_text(section)
+    return f"{meta['num']} {section} {meta['group']} {meta['badge']} {meta['hero_title']} {meta['hero_body']} {glance} {extra} {_plain(html_source)}".lower()
 
 
 def _guide_extra_css(mode: str) -> str:
@@ -106,6 +148,7 @@ class Guide(QWidget):
         self.theme_mode = load_theme()
         self.setStyleSheet(app_stylesheet(self.theme_mode) + _guide_extra_css(self.theme_mode))
         self.render_key = None
+        self._anchor_widgets = {}
         self._sections = list(SECTIONS)
         self._search_blobs = {
             section: _chapter_search_blob(section, SECTIONS[section]) for section in self._sections
@@ -354,6 +397,523 @@ class Guide(QWidget):
         lbl.setStyleSheet(f'font-size:{size}px; color:{ink}; background:transparent;')
         return lbl
 
+    def _scroll_to_anchor(self, key: str):
+        target = self._anchor_widgets.get(key)
+        if target is None:
+            return
+        self.viewer.ensureWidgetVisible(target, 0, 12)
+        bar = self.viewer.verticalScrollBar()
+        bar.setValue(max(0, min(bar.maximum(), target.y() - 10)))
+
+    def _make_pill_label(self, text: str, tone_key: str, *, icon: str | None = None, size: int = 11) -> QWidget:
+        tc = tone_colors(tone_key, self.theme_mode)
+        box = QFrame()
+        box.setStyleSheet(
+            f"background:{tc['bg']}; color:{tc['text']}; border:1px solid {tc['border']};"
+            " border-radius:11px;"
+        )
+        hl = QHBoxLayout(box)
+        hl.setContentsMargins(9, 3, 9, 3)
+        hl.setSpacing(5)
+        if icon:
+            il = QLabel()
+            il.setStyleSheet('background:transparent; border:none;')
+            il.setPixmap(vector_pixmap(icon, tc['text'], 12))
+            hl.addWidget(il)
+        tl = QLabel(text)
+        tl.setStyleSheet(f"background:transparent; border:none; color:{tc['text']}; font-size:{size}px; font-weight:700;")
+        hl.addWidget(tl)
+        return box
+
+    def _make_callout(self, tone_key: str, icon_name: str, title: str, body: str, p: dict[str, str]) -> QFrame:
+        tc = tone_colors(tone_key, self.theme_mode)
+        frame = QFrame()
+        frame.setObjectName('GuideCallout')
+        frame.setMinimumWidth(0)
+        frame.setStyleSheet(
+            f"QFrame#GuideCallout {{ background:{tc['bg']}; border:1px solid {tc['border']}; border-radius:8px; }}"
+            f"QFrame#GuideCallout QLabel {{ background:transparent; border:none; color:{tc['text']}; }}"
+        )
+        fl = QVBoxLayout(frame)
+        fl.setContentsMargins(12, 10, 12, 10)
+        fl.setSpacing(4)
+        hr = QHBoxLayout()
+        hr.setSpacing(7)
+        ico = QLabel()
+        ico.setPixmap(vector_pixmap(icon_name, tc['text'], 15))
+        hr.addWidget(ico, 0, Qt.AlignTop)
+        tl = QLabel(title)
+        tl.setWordWrap(True)
+        tl.setMinimumWidth(0)
+        tl.setStyleSheet(f"font-size:12px; font-weight:700; color:{tc['text']};")
+        hr.addWidget(tl, 1)
+        fl.addLayout(hr)
+        bl = QLabel(body)
+        bl.setWordWrap(True)
+        bl.setMinimumWidth(0)
+        bl.setStyleSheet(f"font-size:12px; color:{tc['text']};")
+        fl.addWidget(bl)
+        return frame
+
+    def _make_menu_strip(self, crumbs: tuple[str, ...], badge_text: str, p: dict[str, str], vp_width: int) -> QFrame:
+        frame = QFrame()
+        frame.setObjectName('GuideMenuStrip')
+        frame.setMinimumWidth(0)
+        frame.setStyleSheet(
+            f"QFrame#GuideMenuStrip {{ background:{p['window']}; border:1px solid {p['divider']}; border-radius:7px; }}"
+        )
+        crumbs_html = f" <span style='color:{p['muted']};'>›</span> ".join(
+            f"<b>{crumb}</b>" for crumb in crumbs
+        )
+        path_lbl = self._make_rich_label(crumbs_html, size=12)
+        badge_lbl = QLabel(badge_text)
+        badge_lbl.setWordWrap(True)
+        badge_lbl.setMinimumWidth(0)
+        badge_lbl.setStyleSheet(
+            f"background:transparent; border:none; color:{p['accent']};"
+            " font-family:'DejaVu Sans Mono'; font-size:11px; font-weight:700;"
+        )
+        if vp_width >= 660:
+            hl = QHBoxLayout(frame)
+            hl.setContentsMargins(12, 8, 12, 8)
+            hl.setSpacing(10)
+            hl.addWidget(path_lbl, 1)
+            if badge_text:
+                hl.addWidget(badge_lbl, 0, Qt.AlignRight | Qt.AlignVCenter)
+        else:
+            vl = QVBoxLayout(frame)
+            vl.setContentsMargins(12, 8, 12, 8)
+            vl.setSpacing(4)
+            vl.addWidget(path_lbl)
+            if badge_text:
+                vl.addWidget(badge_lbl)
+        return frame
+
+    def _make_pipeline_grid(self, steps: list[tuple[str, str, str]], tone_key: str, p: dict[str, str], vp_width: int) -> QGridLayout:
+        n = len(steps)
+        cols = 4 if (n == 4 and vp_width >= 760) else (3 if (n == 3 and vp_width >= 640) else (2 if vp_width >= 480 else 1))
+        tc = tone_colors(tone_key, self.theme_mode)
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(8)
+        for c_idx in range(cols):
+            grid.setColumnStretch(c_idx, 1)
+        for idx, (num_txt, title, sub) in enumerate(steps):
+            box = QFrame()
+            box.setObjectName('GuideStepMiniCard')
+            box.setMinimumWidth(0)
+            box.setStyleSheet(
+                f"QFrame#GuideStepMiniCard {{ background:{p['window']}; border:1px solid {p['divider']}; border-radius:7px; }}"
+            )
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(10, 9, 10, 9)
+            bl.setSpacing(4)
+            hr = QHBoxLayout()
+            hr.setSpacing(6)
+            badge = QLabel(num_txt)
+            badge.setAlignment(Qt.AlignCenter)
+            badge.setFixedSize(20, 20)
+            badge.setStyleSheet(
+                f"background:{tc['bg']}; color:{tc['text']}; border:1px solid {tc['border']};"
+                " border-radius:10px; font-size:11px; font-weight:700;"
+            )
+            hr.addWidget(badge, 0, Qt.AlignTop)
+            tl = QLabel(title)
+            tl.setWordWrap(True)
+            tl.setMinimumWidth(0)
+            tl.setStyleSheet(f"background:transparent; border:none; font-size:12px; font-weight:700; color:{p['text']};")
+            hr.addWidget(tl, 1)
+            bl.addLayout(hr)
+            dl = QLabel(sub)
+            dl.setWordWrap(True)
+            dl.setMinimumWidth(0)
+            dl.setObjectName('Muted')
+            dl.setStyleSheet(f"background:transparent; border:none; font-size:12px; color:{p['muted']};")
+            bl.addWidget(dl)
+            bl.addStretch(1)
+            grid.addWidget(box, idx // cols, idx % cols)
+        return grid
+
+    def _make_tiles_grid(self, tiles: list[tuple[str | None, str | None, str, str]], p: dict[str, str], vp_width: int) -> QGridLayout:
+        n = len(tiles)
+        cols = min(n, 4) if vp_width >= 760 else (min(n, 3) if (n == 3 and vp_width >= 640) else (min(n, 2) if vp_width >= 480 else 1))
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(8)
+        for c_idx in range(cols):
+            grid.setColumnStretch(c_idx, 1)
+        for idx, (tone_key, icon_name, heading, detail) in enumerate(tiles):
+            box = QFrame()
+            box.setObjectName('GuideMiniTile')
+            box.setMinimumWidth(0)
+            if tone_key:
+                tc = tone_colors(tone_key, self.theme_mode)
+                bg, border, title_ink, body_ink, icon_ink = tc['bg'], tc['border'], tc['text'], tc['text'], tc['text']
+            else:
+                bg, border, title_ink, body_ink, icon_ink = p['window'], p['divider'], p['text'], p['muted'], p['accent']
+            box.setStyleSheet(f"QFrame#GuideMiniTile {{ background:{bg}; border:1px solid {border}; border-radius:7px; }}")
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(10, 9, 10, 9)
+            bl.setSpacing(4)
+            hr = QHBoxLayout()
+            hr.setSpacing(6)
+            if icon_name:
+                il = QLabel()
+                il.setStyleSheet('background:transparent; border:none;')
+                il.setPixmap(vector_pixmap(icon_name, icon_ink, 14))
+                hr.addWidget(il, 0, Qt.AlignTop)
+            hl = QLabel(heading)
+            hl.setWordWrap(True)
+            hl.setMinimumWidth(0)
+            hl.setStyleSheet(f"background:transparent; border:none; font-size:12px; font-weight:700; color:{title_ink};")
+            hr.addWidget(hl, 1)
+            bl.addLayout(hr)
+            dl = QLabel(detail)
+            dl.setWordWrap(True)
+            dl.setMinimumWidth(0)
+            dl.setStyleSheet(f"background:transparent; border:none; font-size:12px; color:{body_ink};")
+            bl.addWidget(dl)
+            bl.addStretch(1)
+            grid.addWidget(box, idx // cols, idx % cols)
+        return grid
+
+    def _make_split_cards_grid(self, split_cards: list[tuple[str, str, str, str]], p: dict[str, str], vp_width: int) -> QGridLayout:
+        cols = 3 if vp_width >= 680 else 1
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(10)
+        for c_idx in range(cols):
+            grid.setColumnStretch(c_idx, 1)
+        for idx, (tone_key, icon_name, title, body) in enumerate(split_cards):
+            box = QFrame()
+            box.setObjectName('GuideSplitCard')
+            box.setMinimumWidth(0)
+            if tone_key == 'neutral':
+                bg, border, ink, bw = p['window'], p['card_border'], p['text'], 1
+                sub_ink, ico_ink = p['muted'], p['accent']
+            else:
+                tc = tone_colors(tone_key, self.theme_mode)
+                bg, border, ink, bw = tc['bg'], tc['border'], tc['text'], 2
+                sub_ink, ico_ink = tc['text'], tc['text']
+            box.setStyleSheet(f"QFrame#GuideSplitCard {{ background:{bg}; border:{bw}px solid {border}; border-radius:8px; }}")
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(12, 10, 12, 10)
+            bl.setSpacing(6)
+            hr = QHBoxLayout()
+            hr.setSpacing(7)
+            il = QLabel()
+            il.setStyleSheet('background:transparent; border:none;')
+            il.setPixmap(vector_pixmap(icon_name, ico_ink, 16))
+            hr.addWidget(il, 0, Qt.AlignTop)
+            tl = QLabel(title)
+            tl.setWordWrap(True)
+            tl.setMinimumWidth(0)
+            tl.setStyleSheet(f"background:transparent; border:none; font-size:13px; font-weight:700; color:{ink};")
+            hr.addWidget(tl, 1)
+            bl.addLayout(hr)
+            dl = QLabel(body)
+            dl.setTextFormat(Qt.PlainText)
+            dl.setWordWrap(True)
+            dl.setMinimumWidth(0)
+            dl.setStyleSheet(f"background:transparent; border:none; font-size:12px; color:{sub_ink};")
+            bl.addWidget(dl)
+            bl.addStretch(1)
+            grid.addWidget(box, idx // cols, idx % cols)
+        return grid
+
+    def _make_phase_strip(self, phase: dict, p: dict[str, str], vp_width: int) -> QFrame:
+        tc = tone_colors(phase['tone'], self.theme_mode)
+        box = QFrame()
+        box.setObjectName('GuidePhaseStrip')
+        box.setMinimumWidth(0)
+        box.setStyleSheet(
+            f"QFrame#GuidePhaseStrip {{ background:{p['modal']}; border:1px solid {tc['border']}; border-radius:8px; }}"
+        )
+        left = QHBoxLayout()
+        left.setSpacing(9)
+        left.addWidget(self._make_pill_label(f"PHASE {phase['num']} / {phase['total']}", phase['tone']), 0, Qt.AlignVCenter)
+        tl = QLabel(phase['title'])
+        tl.setWordWrap(True)
+        tl.setMinimumWidth(0)
+        tl.setStyleSheet(f"background:transparent; border:none; font-size:13px; font-weight:700; color:{p['text']};")
+        left.addWidget(tl, 1)
+
+        right = QHBoxLayout()
+        right.setSpacing(5)
+        sl = QLabel(phase['subtitle'])
+        sl.setStyleSheet(f"background:transparent; border:none; font-size:12px; font-weight:600; color:{p['muted']};")
+        right.addWidget(sl)
+        for i in range(phase['total']):
+            dot = QFrame()
+            dot.setFixedSize(9, 9)
+            filled = i < phase['num']
+            dot.setStyleSheet(
+                f"background:{p['accent'] if filled else 'transparent'};"
+                f" border:1px solid {p['accent'] if filled else p['card_border']}; border-radius:4px;"
+            )
+            right.addWidget(dot)
+
+        if vp_width >= 660:
+            hl = QHBoxLayout(box)
+            hl.setContentsMargins(12, 9, 12, 9)
+            hl.setSpacing(10)
+            hl.addLayout(left, 1)
+            hl.addLayout(right, 0)
+        else:
+            vl = QVBoxLayout(box)
+            vl.setContentsMargins(12, 9, 12, 9)
+            vl.setSpacing(6)
+            vl.addLayout(left)
+            vl.addLayout(right)
+        return box
+
+    def _make_jump_strip(self, p: dict[str, str], vp_width: int) -> QFrame:
+        box = QFrame()
+        box.setObjectName('GuideJumpStrip')
+        box.setMinimumWidth(0)
+        box.setStyleSheet(
+            f"QFrame#GuideJumpStrip {{ background:{p['modal']}; border:1px solid {p['divider']}; border-radius:8px; }}"
+        )
+        vl = QVBoxLayout(box)
+        vl.setContentsMargins(12, 9, 12, 9)
+        vl.setSpacing(6)
+        cap = QLabel('JUMP TO SECTION')
+        cap.setObjectName('Muted')
+        cap.setStyleSheet(f"background:transparent; border:none; font-size:11px; font-weight:700; color:{p['muted']};")
+        vl.addWidget(cap)
+        items = [
+            ('overview', 'Overview'),
+            ('phase1', 'Phase 1 (01–04)'),
+            ('phase2', 'Phase 2 (05–07)'),
+            ('phase3', 'Phase 3 (08–10)'),
+            ('phase4', 'Phase 4 (11–13)'),
+            ('tools', 'Tool roles'),
+        ]
+        cols = 6 if vp_width >= 760 else (3 if vp_width >= 520 else 2)
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(6)
+        for c_idx in range(cols):
+            grid.setColumnStretch(c_idx, 1)
+        for idx, (anchor_key, label_txt) in enumerate(items):
+            btn = QPushButton(label_txt)
+            btn.setObjectName('GuideJumpButton')
+            btn.setAutoDefault(False)
+            btn.setMinimumWidth(0)
+            btn.setStyleSheet(
+                f"QPushButton {{ padding:5px 8px; font-size:12px; border-radius:6px; }}"
+            )
+            btn.clicked.connect(lambda _c=False, k=anchor_key: self._scroll_to_anchor(k))
+            grid.addWidget(btn, idx // cols, idx % cols)
+        vl.addLayout(grid)
+        return box
+
+    def _make_comparison_pair(self, left_spec: tuple, right_spec: tuple, p: dict[str, str], vp_width: int) -> QGridLayout:
+        cols = 2 if vp_width >= 540 else 1
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(10)
+        for c_idx in range(cols):
+            grid.setColumnStretch(c_idx, 1)
+        for idx, (tone_key, icon_name, title, bullets) in enumerate((left_spec, right_spec)):
+            tc = tone_colors(tone_key, self.theme_mode)
+            box = QFrame()
+            box.setObjectName('GuideCompareCard')
+            box.setMinimumWidth(0)
+            box.setStyleSheet(
+                f"QFrame#GuideCompareCard {{ background:{tc['bg']}; border:1px solid {tc['border']}; border-radius:8px; }}"
+            )
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(12, 10, 12, 10)
+            bl.setSpacing(6)
+            hr = QHBoxLayout()
+            hr.setSpacing(7)
+            il = QLabel()
+            il.setStyleSheet('background:transparent; border:none;')
+            il.setPixmap(vector_pixmap(icon_name, tc['text'], 15))
+            hr.addWidget(il, 0, Qt.AlignTop)
+            tl = QLabel(title)
+            tl.setWordWrap(True)
+            tl.setMinimumWidth(0)
+            tl.setStyleSheet(f"background:transparent; border:none; font-size:13px; font-weight:700; color:{tc['text']};")
+            hr.addWidget(tl, 1)
+            bl.addLayout(hr)
+            for item in bullets:
+                ilbl = QLabel('• ' + item)
+                ilbl.setTextFormat(Qt.PlainText)
+                ilbl.setWordWrap(True)
+                ilbl.setMinimumWidth(0)
+                ilbl.setStyleSheet(f"background:transparent; border:none; font-size:12px; color:{tc['text']};")
+                bl.addWidget(ilbl)
+            bl.addStretch(1)
+            grid.addWidget(box, idx // cols, idx % cols)
+        return grid
+
+    def _make_chapter_visual_summary(self, spec: dict, p: dict[str, str], vp_width: int) -> QFrame:
+        card = QFrame()
+        card.setObjectName('GuideVisualSummary')
+        card.setMinimumWidth(0)
+        card.setStyleSheet(
+            f"QFrame#GuideVisualSummary {{ background:{p['card']}; border:1px solid {p['card_border']}; border-radius:9px; }}"
+        )
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(16, 14, 16, 14)
+        cl.setSpacing(10)
+        kind = spec['type']
+
+        if kind == 'components':
+            h = QLabel(spec['matrix_title'])
+            h.setWordWrap(True)
+            h.setMinimumWidth(0)
+            h.setStyleSheet(f"background:transparent; border:none; font-size:14px; font-weight:700; color:{p['text']};")
+            cl.addWidget(h)
+            for icon_name, comp, badge, role in spec['matrix_rows']:
+                row_f = QFrame()
+                row_f.setObjectName('GuideMatrixRow')
+                row_f.setMinimumWidth(0)
+                row_f.setStyleSheet(
+                    f"QFrame#GuideMatrixRow {{ background:{p['window']}; border:1px solid {p['divider']}; border-radius:7px; }}"
+                )
+                left = QHBoxLayout()
+                left.setSpacing(8)
+                il = QLabel()
+                il.setStyleSheet('background:transparent; border:none;')
+                il.setPixmap(vector_pixmap(icon_name, p['accent'], 16))
+                left.addWidget(il, 0, Qt.AlignTop)
+                tcol = QVBoxLayout()
+                tcol.setContentsMargins(0, 0, 0, 0)
+                tcol.setSpacing(2)
+                cn = QLabel(comp)
+                cn.setWordWrap(True)
+                cn.setMinimumWidth(0)
+                cn.setStyleSheet(f"background:transparent; border:none; font-size:13px; font-weight:700; color:{p['text']};")
+                rn = QLabel(role)
+                rn.setWordWrap(True)
+                rn.setMinimumWidth(0)
+                rn.setObjectName('Muted')
+                rn.setStyleSheet(f"background:transparent; border:none; font-size:12px; color:{p['muted']};")
+                tcol.addWidget(cn)
+                tcol.addWidget(rn)
+                left.addLayout(tcol, 1)
+
+                blbl = QLabel(badge)
+                blbl.setWordWrap(True)
+                blbl.setMinimumWidth(0)
+                blbl.setStyleSheet(
+                    f"background:{p['card']}; color:{p['accent']}; border:1px solid {p['card_border']};"
+                    " border-radius:6px; padding:4px 8px; font-family:'DejaVu Sans Mono'; font-size:11px; font-weight:700;"
+                )
+                if vp_width >= 640:
+                    rl = QHBoxLayout(row_f)
+                    rl.setContentsMargins(11, 9, 11, 9)
+                    rl.setSpacing(10)
+                    rl.addLayout(left, 1)
+                    rl.addWidget(blbl, 0, Qt.AlignVCenter)
+                else:
+                    rl = QVBoxLayout(row_f)
+                    rl.setContentsMargins(11, 9, 11, 9)
+                    rl.setSpacing(6)
+                    rl.addLayout(left)
+                    rl.addWidget(blbl, 0, Qt.AlignLeft)
+                cl.addWidget(row_f)
+            cl.addLayout(self._make_comparison_pair(spec['compare_left'], spec['compare_right'], p, vp_width))
+
+        elif kind == 'keycaps':
+            h = QLabel(spec['title'])
+            h.setWordWrap(True)
+            h.setMinimumWidth(0)
+            h.setStyleSheet(f"background:transparent; border:none; font-size:14px; font-weight:700; color:{p['text']};")
+            cl.addWidget(h)
+            cols = 2 if vp_width >= 520 else 1
+            kgrid = QGridLayout()
+            kgrid.setContentsMargins(0, 0, 0, 0)
+            kgrid.setHorizontalSpacing(8)
+            kgrid.setVerticalSpacing(8)
+            for c_idx in range(cols):
+                kgrid.setColumnStretch(c_idx, 1)
+            for idx, (key_txt, desc_txt) in enumerate(spec['keys']):
+                kf = QFrame()
+                kf.setMinimumWidth(0)
+                kf.setStyleSheet(f"background:{p['window']}; border:1px solid {p['divider']}; border-radius:7px;")
+                kl = QHBoxLayout(kf)
+                kl.setContentsMargins(10, 8, 10, 8)
+                kl.setSpacing(9)
+                cap = QLabel(key_txt)
+                cap.setStyleSheet(
+                    f"background:{p['card']}; color:{p['accent']}; border:1px solid {p['accent']};"
+                    " border-radius:5px; padding:3px 8px; font-family:'DejaVu Sans Mono'; font-size:12px; font-weight:700;"
+                )
+                kl.addWidget(cap, 0, Qt.AlignVCenter)
+                dl = QLabel(desc_txt)
+                dl.setWordWrap(True)
+                dl.setMinimumWidth(0)
+                dl.setObjectName('Muted')
+                dl.setStyleSheet(f"background:transparent; border:none; font-size:12px; color:{p['muted']};")
+                kl.addWidget(dl, 1)
+                kgrid.addWidget(kf, idx // cols, idx % cols)
+            cl.addLayout(kgrid)
+            c_tone, c_icon, c_title, c_body = spec['callout']
+            cl.addWidget(self._make_callout(c_tone, c_icon, c_title, c_body, p))
+            cl.addLayout(self._make_tiles_grid([(None, ico, ttl, body) for ico, ttl, body in spec['tiles']], p, vp_width))
+
+        elif kind == 'entropy':
+            h = QLabel(spec['title'])
+            h.setWordWrap(True)
+            h.setMinimumWidth(0)
+            h.setStyleSheet(f"background:transparent; border:none; font-size:14px; font-weight:700; color:{p['text']};")
+            cl.addWidget(h)
+            for words, bits, pct, summary, badge, tone_key in spec['bars']:
+                tc = tone_colors(tone_key, self.theme_mode)
+                bf = QFrame()
+                bf.setMinimumWidth(0)
+                bf.setStyleSheet(
+                    f"background:{p['window']}; border:1px solid {tc['border'] if tone_key == 'ok' else p['divider']}; border-radius:8px;"
+                )
+                bl = QVBoxLayout(bf)
+                bl.setContentsMargins(11, 9, 11, 10)
+                bl.setSpacing(6)
+                top = QHBoxLayout()
+                top.setSpacing(8)
+                wl = QLabel(f"<b>{words}</b>  <span style='color:{p['muted']};'>({bits})</span>")
+                wl.setTextFormat(Qt.RichText)
+                wl.setWordWrap(True)
+                wl.setMinimumWidth(0)
+                wl.setStyleSheet(f"background:transparent; border:none; font-size:13px; color:{p['text']};")
+                top.addWidget(wl, 1)
+                top.addWidget(self._make_pill_label(badge, tone_key), 0, Qt.AlignVCenter)
+                bl.addLayout(top)
+                sl = QLabel(summary)
+                sl.setWordWrap(True)
+                sl.setMinimumWidth(0)
+                sl.setStyleSheet(f"background:transparent; border:none; font-size:12px; font-weight:600; color:{tc['text']};")
+                bl.addWidget(sl)
+                track = QFrame()
+                track.setFixedHeight(10)
+                track.setStyleSheet(f"background:{p['card']}; border:1px solid {p['card_border']}; border-radius:5px;")
+                tl_row = QHBoxLayout(track)
+                tl_row.setContentsMargins(0, 0, 0, 0)
+                tl_row.setSpacing(0)
+                fill = QFrame()
+                fill.setFixedHeight(8)
+                fill.setStyleSheet(f"background:{tc['border']}; border:none; border-radius:4px;")
+                tl_row.addWidget(fill, pct)
+                tl_row.addStretch(max(1, 100 - pct))
+                bl.addWidget(track)
+                cl.addWidget(bf)
+            cl.addLayout(self._make_comparison_pair(spec['compare_left'], spec['compare_right'], p, vp_width))
+
+        else:
+            c_tone, c_icon, c_title, c_body = spec['callout']
+            cl.addWidget(self._make_callout(c_tone, c_icon, c_title, c_body, p))
+            cl.addLayout(self._make_pipeline_grid(spec['flow'], c_tone, p, vp_width))
+
+        return card
+
     def render_section(self):
         self.fit_chapter_labels()
         row = self.nav.currentRow()
@@ -365,7 +925,7 @@ class Guide(QWidget):
         tc = tone_colors(meta['tone'], self.theme_mode)
         vp_width = max(360, self.viewer.viewport().width())
         two_cols = vp_width >= 540
-        key = (section, two_cols, self.theme_mode)
+        key = (section, vp_width >= 480, vp_width >= 540, vp_width >= 660, vp_width >= 760, self.theme_mode)
 
         self.chapter_badge.setText(f"Chapter {meta['num']} of {len(self._sections)} · {meta['group']}")
         self.chapter_badge.setStyleSheet(
@@ -377,6 +937,7 @@ class Guide(QWidget):
         if key == self.render_key:
             return
         self.render_key = key
+        self._anchor_widgets = {}
 
         old_page = self.viewer.takeWidget()
         if old_page is not None:
@@ -489,20 +1050,117 @@ class Guide(QWidget):
             grid.addWidget(gcard, r_idx, c_idx)
         self._reader_layout.addLayout(grid)
 
+        # 3b. Chapter-specific quick jump strip (Ch 01) OR visual summary card (Ch 02-21)
+        if section == 'Start here: Vault & Node':
+            self._reader_layout.addWidget(self._make_jump_strip(p, vp_width))
+        elif section in CHAPTER_VISUALS:
+            self._reader_layout.addWidget(
+                self._make_chapter_visual_summary(CHAPTER_VISUALS[section], p, vp_width)
+            )
+
         # 4. Detailed Topic & Procedure Cards parsed from SECTIONS[section]
         pill_bg = '#26140c' if self.theme_mode != 'light' else '#fff6ed'
+        scope_map = {
+            'vault': ('OFFLINE VAULT · RAM', 'accent', 'lock'),
+            'node': ('ONLINE NODE', 'info', 'eye'),
+            'both': ('COMPARE: VAULT ↔ NODE', 'ok', 'shield'),
+            'media': ('EXTERNAL MEDIA', 'neutral', 'usb'),
+        }
         for topic in parse_section_blocks(SECTIONS[section]):
+            title_text = topic['title']
+            if section == 'Start here: Vault & Node' and title_text in START_HERE_PHASES:
+                phase = START_HERE_PHASES[title_text]
+                phase_w = self._make_phase_strip(phase, p, vp_width)
+                self._anchor_widgets[phase['id']] = phase_w
+                self._reader_layout.addWidget(phase_w)
+
+            tspec = START_HERE_TOPICS.get(title_text, {}) if section == 'Start here: Vault & Node' else {}
             card = QFrame()
             card.setObjectName('HubCard')
             card.setMinimumWidth(0)
             cl = QVBoxLayout(card)
             cl.setContentsMargins(16, 14, 16, 14)
             cl.setSpacing(10)
-            heading = QLabel(topic['title'])
+            if tspec.get('anchor'):
+                self._anchor_widgets[tspec['anchor']] = card
+
+            # Enriched Card Header Row
+            hdr_left = QHBoxLayout()
+            hdr_left.setSpacing(9)
+            if tspec.get('step_num'):
+                sbadge = QLabel(tspec['step_num'])
+                sbadge.setAlignment(Qt.AlignCenter)
+                sbadge.setFixedSize(26, 26)
+                sbadge.setStyleSheet(
+                    f"background:{pill_bg}; color:{p['accent']}; border:1px solid {p['accent']};"
+                    " border-radius:13px; font-size:12px; font-weight:700;"
+                )
+                hdr_left.addWidget(sbadge, 0, Qt.AlignVCenter)
+                sico = QLabel()
+                sico.setStyleSheet('background:transparent; border:none;')
+                sico.setPixmap(vector_pixmap(tspec['icon'], p['accent'], 17))
+                hdr_left.addWidget(sico, 0, Qt.AlignVCenter)
+                display_title = tspec.get('clean_title', title_text)
+            else:
+                t_icon = tspec.get('icon') or topic_icon_for(title_text, meta['icon'])
+                ibox = QLabel()
+                ibox.setAlignment(Qt.AlignCenter)
+                ibox.setFixedSize(26, 26)
+                ibox.setStyleSheet(
+                    f"background:{pill_bg}; border:1px solid {p['card_border']}; border-radius:7px;"
+                )
+                ibox.setPixmap(vector_pixmap(t_icon, p['accent'], 15))
+                hdr_left.addWidget(ibox, 0, Qt.AlignVCenter)
+                display_title = tspec.get('clean_title', title_text)
+
+            heading = QLabel(display_title)
             heading.setWordWrap(True)
             heading.setMinimumWidth(0)
             heading.setStyleSheet(f"font-size:15px; font-weight:700; color:{p['text']};")
-            cl.addWidget(heading)
+            hdr_left.addWidget(heading, 1)
+
+            right_widgets = []
+            if tspec.get('action'):
+                act_lbl, act_cmd = tspec['action']
+                abtn = QPushButton(act_lbl)
+                abtn.setAutoDefault(False)
+                abtn.setStyleSheet('padding:4px 10px; font-size:12px;')
+                abtn.clicked.connect(lambda _c=False, c=list(act_cmd): self._launch_action(c))
+                right_widgets.append(abtn)
+            if tspec.get('scope') in scope_map:
+                slbl, stone, sico_name = scope_map[tspec['scope']]
+                right_widgets.append(self._make_pill_label(slbl, stone, icon=sico_name))
+            elif tspec.get('pill'):
+                plbl, ptone = tspec['pill']
+                right_widgets.append(self._make_pill_label(plbl, ptone))
+
+            if right_widgets and vp_width >= 660:
+                hdr_row = QHBoxLayout()
+                hdr_row.setSpacing(8)
+                hdr_row.addLayout(hdr_left, 1)
+                for rw in right_widgets:
+                    hdr_row.addWidget(rw, 0, Qt.AlignVCenter)
+                cl.addLayout(hdr_row)
+            else:
+                cl.addLayout(hdr_left)
+                if right_widgets:
+                    sub_hdr = QHBoxLayout()
+                    sub_hdr.setSpacing(6)
+                    for rw in right_widgets:
+                        sub_hdr.addWidget(rw, 0, Qt.AlignVCenter)
+                    sub_hdr.addStretch(1)
+                    cl.addLayout(sub_hdr)
+
+            if tspec.get('split_cards'):
+                cl.addLayout(self._make_split_cards_grid(tspec['split_cards'], p, vp_width))
+            if tspec.get('menu'):
+                crumbs, right_badge = tspec['menu']
+                cl.addWidget(self._make_menu_strip(crumbs, right_badge, p, vp_width))
+            if tspec.get('tiles'):
+                cl.addLayout(self._make_tiles_grid(tspec['tiles'], p, vp_width))
+            if tspec.get('pipeline'):
+                ptone, psteps = tspec['pipeline']
+                cl.addLayout(self._make_pipeline_grid(psteps, ptone, p, vp_width))
 
             for kind, payload in topic['blocks']:
                 if kind == 'p':
@@ -546,11 +1204,27 @@ class Guide(QWidget):
                         if row_cells:
                             lead = row_cells[0]
                             lead_html = lead if lead.lstrip().startswith('<b>') else f'<b>{lead}</b>'
-                            sl.addWidget(self._make_rich_label(lead_html, size=13))
+                            row_ico = table_row_icon_for(lead)
+                            if row_ico:
+                                lrow = QHBoxLayout()
+                                lrow.setSpacing(7)
+                                ilbl = QLabel()
+                                ilbl.setStyleSheet('background:transparent; border:none;')
+                                ilbl.setPixmap(vector_pixmap(row_ico, p['accent'], 15))
+                                lrow.addWidget(ilbl, 0, Qt.AlignVCenter)
+                                lrow.addWidget(self._make_rich_label(lead_html, size=13), 1)
+                                sl.addLayout(lrow)
+                            else:
+                                sl.addWidget(self._make_rich_label(lead_html, size=13))
                             for c_idx, cell_html in enumerate(row_cells[1:], 1):
                                 prefix = f"<b>{headers[c_idx]}:</b> " if c_idx < len(headers) else ''
                                 sl.addWidget(self._make_rich_label(prefix + cell_html, muted=True, size=12))
                         cl.addWidget(sub)
+
+            if tspec.get('callout'):
+                c_tone, c_icon, c_title, c_body = tspec['callout']
+                cl.addWidget(self._make_callout(c_tone, c_icon, c_title, c_body, p))
+
             self._reader_layout.addWidget(card)
 
         self._reader_layout.addStretch(1)
