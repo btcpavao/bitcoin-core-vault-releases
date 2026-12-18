@@ -145,6 +145,10 @@ class VaultDateTimeDialog(QDialog):
         self.manual.setEnabled(self.change_clock.isChecked())
         job.deleteLater()
 
+    def reload_theme(self, mode=None):
+        self.setStyleSheet(app_stylesheet(mode))
+        self.update()
+
     def done(self, result):
         if self.job is not None:
             return

@@ -33,6 +33,10 @@ LockDatabaseIdle=true
 LockDatabaseIdleSeconds=120
 CONFIG
 fi
+if [ -f "$XDG_CONFIG_HOME/bitcoin-core-vault/appearance.json" ] && \
+   grep -q '"light"' "$XDG_CONFIG_HOME/bitcoin-core-vault/appearance.json" 2>/dev/null; then
+    sed -i 's/^ApplicationTheme=.*/ApplicationTheme=classic/' "$XDG_CONFIG_HOME/keepassxc/keepassxc.ini"
+fi
 # The verified upstream release has no generator startup CLI option. Its accessibility
 # menu action opens the real generator without keyboard/focus or database operations.
 export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1

@@ -13,14 +13,14 @@ import subprocess
 import sys
 import threading
 
-from PySide6.QtCore import Qt, QThread, Signal, Slot
+from PySide6.QtCore import Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
                                QPlainTextEdit, QProgressBar, QPushButton,
                                QVBoxLayout)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/core-vault'))
-from theme import app_stylesheet, configure_application
+from theme import app_stylesheet, configure_application, load_theme
 
 STYLE = app_stylesheet('dark')
 
@@ -61,9 +61,24 @@ def label(text: str, name='', parent=None) -> QLabel:
 def prepare_dialog(dialog: QDialog, title: str) -> QVBoxLayout:
     dialog.setWindowTitle('Bitcoin Core Vault — Permanent deletion')
     dialog.setModal(True)
-    dialog.setStyleSheet(app_stylesheet())
+    dialog._theme_mode = load_theme()
+    dialog.setStyleSheet(app_stylesheet(dialog._theme_mode))
     dialog.setMinimumWidth(450)
     dialog.resize(620, 400)
+    timer = QTimer(dialog)
+    timer.setInterval(1500)
+    def _poll_theme():
+        current = load_theme()
+        if current != dialog._theme_mode:
+            dialog._theme_mode = current
+            app = QApplication.instance()
+            if app is not None:
+                configure_application(app, current)
+            dialog.setStyleSheet(app_stylesheet(current))
+            dialog.update()
+    timer.timeout.connect(_poll_theme)
+    timer.start()
+    dialog._theme_timer = timer
     layout = QVBoxLayout(dialog)
     layout.setContentsMargins(24, 22, 24, 20)
     layout.setSpacing(14)

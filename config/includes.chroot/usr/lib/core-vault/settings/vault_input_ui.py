@@ -167,6 +167,11 @@ class KeyboardMouseDialog(QDialog):
         self.save.setEnabled(True);self.tabs.setEnabled(True);self.close_button.setEnabled(True)
         if job is not None:job.deleteLater()
 
+    def reload_theme(self, mode=None):
+        from vault_settings import app_stylesheet
+        self.setStyleSheet(app_stylesheet(mode))
+        self.update()
+
     def done(self,result):
         if self.job is not None:self.status.setText('Keyboard settings are being saved.');return
         self.test.clear();super().done(result)

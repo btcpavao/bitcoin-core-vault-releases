@@ -92,11 +92,11 @@ SECTIONS = {
 <tr><td>Files / Private Workspace</td><td>Manage temporary work and deliberately transfer finished outputs to external media.</td></tr>
 <tr><td>Brasero / Print &amp; Labels / Editor</td><td>Write backup discs; prepare paper records, labels and understandable recovery instructions.</td></tr>
 <tr><td>Terminal</td><td>Optional advanced verification and recovery commands—not required for the basic graphical workflow.</td></tr></table>
-<p>For technical background, the Bitcoin Core offline-signing tutorial and BIP 174 describe the online/offline PSBT division of work. References: github.com/bitcoin/bitcoin/blob/master/doc/offline-signing-tutorial.md and bips.dev/174. The buttons above follow this image's Core workflow; backup and storage controls are provided by Vault.</p>''',
+<p>For technical background, the Bitcoin Core offline-signing tutorial and BIP 174 describe the online/offline PSBT division of work. References: github.com/bitcoin/bitcoin/blob/master/doc/offline-signing-tutorial.md and bips.dev/174. This walkthrough follows the bundled Core 32.1 workflow; backup and storage controls are provided by Vault.</p>''',
 
 'Backup components & storage': '''<h2>Backup components &amp; storage</h2>
 <p><b>Use the simplest arrangement that achieves the intended protection and that you can reliably recover.</b> The basic arrangement recommended in this Vault Guide is Core wallet encryption plus one external GPG layer, using two independently generated passphrases. This is the Vault workflow recommendation, not a claim that Bitcoin Core mandates a particular backup policy.</p>
-<p>The illustration starts with one GPG layer. Select two layers to see the four-component arrangement, or three to see five components. These buttons change only the illustration.</p>
+<p>One external GPG layer produces a three-component plan (encrypted file, GPG passphrase, and Core passphrase). Adding a second independent GPG layer produces four logical components, and a third layer produces five.</p>
 <h3>Three components, not just three physical copies</h3>
 <table border="1" cellpadding="8"><tr><th>Component</th><th>What it does</th><th>How to preserve it</th></tr>
 <tr><td><b>1. Encrypted .gpg file</b></td><td>Contains the complete wallet backup, including the Core-encrypted private keys.</td><td>Keep several verified copies on independent media and in separate locations.</td></tr>
@@ -235,7 +235,7 @@ SECTIONS = {
 <p>A passphrase is a password written as words. What matters here is that the words are <b>independently chosen at random</b>, not that they form an impressive-looking sentence.</p>
 <ol><li>Open KeePassXC from Home. The generator starts on Passphrase with six words.</li><li>Select the intended word count and large EFF wordlist, then generate locally.</li><li>Keep the exact words, order, spaces and capitalization. Please do not change them into a quotation or a personal phrase.</li><li>Record the secret through your recovery arrangements. Generate a new phrase for a different layer, not a small variation of the first one.</li></ol>
 <p>As a rough comparison, six random words from the full 7,776-word EFF list give about 77.5 bits of unpredictability; eight give about 103.4 bits. More bits mean more possible phrases for an attacker to search. A different or filtered wordlist has a slightly different count. The chapter <b>How to choose a passphrase</b> explains 4, 5 and 6 words with a declared time-and-cost model.</p>
-<p><b>The word boxes in this Guide are placeholders, not passwords to use.</b> Always generate your own. KeePassXC clears the clipboard after 10 seconds by default. Please keep a recoverable copy without placing every independent layer's secret in one location.</p>''',
+<p><b>Example words shown in documentation are placeholders, not passwords to use.</b> Always generate your own. KeePassXC clears the clipboard after 10 seconds by default. Please keep a recoverable copy without placing every independent layer's secret in one location.</p>''',
 
 'How to choose a passphrase': '''<h2>How to choose a passphrase</h2>
 <p><b>Choose the least complicated arrangement that gives enough protection for your value, storage horizon and recovery plan.</b> A short random phrase is easier to record, check and enter; extra words increase resistance to guessing but add handling effort. More length is not automatically a better overall recovery plan, and shorter is not automatically sufficient.</p>

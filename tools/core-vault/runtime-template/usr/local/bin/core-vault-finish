@@ -10,7 +10,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/core-vault'))
 from runtime import rpc, CORE
-from theme import app_stylesheet, configure_application
+from theme import app_stylesheet, configure_application, load_theme
 from PySide6.QtCore import Qt, QTimer, QLockFile
 from PySide6.QtGui import QClipboard, QFont
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
@@ -122,6 +122,22 @@ class CountdownDialog(QDialog):
         self.timer.timeout.connect(self.tick)
         self.tick()
         self.timer.start()
+        self._theme_mode = load_theme()
+        self._theme_timer = QTimer(self)
+        self._theme_timer.setInterval(1500)
+        self._theme_timer.timeout.connect(self._poll_theme)
+        self._theme_timer.start()
+
+    def _poll_theme(self):
+        current = load_theme()
+        if current != self._theme_mode:
+            self._theme_mode = current
+            app = QApplication.instance()
+            if app is not None:
+                configure_application(app, current)
+                app.setStyleSheet(app_stylesheet(current))
+            self.setStyleSheet(app_stylesheet(current))
+            self.update()
 
     def tick(self):
         if self.finished_once:
@@ -136,6 +152,8 @@ class CountdownDialog(QDialog):
             return
         self.finished_once = True
         self.timer.stop()
+        if hasattr(self, '_theme_timer'):
+            self._theme_timer.stop()
         super().done(result)
 
     def closeEvent(self, event):

@@ -43,24 +43,30 @@ class Job(QThread):
 
 
 def open_window(home, key, factory):
-    if not hasattr(home, '_settings_windows'):
-        home._settings_windows = {}
-    current = home._settings_windows.get(key)
+    root = getattr(home, 'navigation_owner', None) or home
+    if not hasattr(root, '_settings_windows'):
+        root._settings_windows = {}
+    current = root._settings_windows.get(key)
     if current is not None:
+        if hasattr(current, 'reload_theme'):
+            current.reload_theme()
+        elif hasattr(current, 'setStyleSheet'):
+            current.setStyleSheet(app_stylesheet())
         if current.isMinimized():
             current.showNormal()
         current.show(); current.raise_(); current.activateWindow()
         return current
     dialog = factory()
     dialog.setParent(None, Qt.Window)
+    dialog.navigation_owner = root
     dialog.setWindowFlag(Qt.WindowMinimizeButtonHint, True)
     dialog.setWindowModality(Qt.NonModal)
     dialog.setModal(False)
-    home._settings_windows[key] = dialog
+    root._settings_windows[key] = dialog
 
     def finished(_):
-        if home._settings_windows.get(key) is dialog:
-            home._settings_windows.pop(key, None)
+        if root._settings_windows.get(key) is dialog:
+            root._settings_windows.pop(key, None)
         dialog.deleteLater()
 
     dialog.finished.connect(finished)
@@ -190,6 +196,7 @@ class VaultSettingsDialog(QDialog):
 
     def reload_theme(self, mode=None):
         self.setStyleSheet(app_stylesheet(mode))
+        self.update()
 
     def keyboard(self):
         from vault_input_ui import KeyboardMouseDialog
@@ -228,6 +235,10 @@ class BackupRestoreDialog(QDialog):
         box.addWidget(core)
         box.addStretch(1)
         back = QPushButton('Back to Settings'); back.clicked.connect(self.reject); box.addWidget(back, 0, Qt.AlignLeft)
+
+    def reload_theme(self, mode=None):
+        self.setStyleSheet(app_stylesheet(mode))
+        self.update()
 
     def launch(self, command):
         try:

@@ -35,9 +35,9 @@ def main():
     QIcon.setFallbackThemeName('hicolor')
     guide = load_source(root / 'config/includes.chroot/usr/local/bin/core-vault-guide')
     app.setFont(guide.UI_FONT)
-    assert set(guide.SECTIONS) == set(guide.VISUALS) == set(guide.SECTION_ICONS), 'Every chapter needs an illustration and icon'
+    assert set(guide.SECTIONS) == set(guide.SECTION_ICONS), 'Every chapter needs an icon'
     assert len(guide.SECTIONS) == 21, 'Preserve existing chapters plus tutorial and component plan'
-    for relative in ('usr/local/bin/core-vault-guide', 'usr/lib/core-vault/guide_visuals.py'):
+    for relative in ('usr/local/bin/core-vault-guide', 'usr/lib/core-vault/guide_cards.py', 'usr/lib/core-vault/guide_visuals.py'):
         assert (root / 'config/includes.chroot' / relative).read_bytes() == (root / 'tools/core-vault/runtime-template' / relative).read_bytes()
     license_root = root / 'config/includes.chroot/usr/share/core-vault/licenses/elementary-xfce'
     assets = json.loads((license_root / 'guide-icons.json').read_text())
@@ -59,9 +59,7 @@ def main():
     assert 'AES-256 CFB with MDC integrity protection' in guide.SECTIONS['How to choose a passphrase']
     assert 'There is no TAR extraction for this direct-wallet format' in guide.SECTIONS['Recovery / inheritance']
     assert 'Vault backups always use a standard TAR package' not in ''.join(guide.SECTIONS.values())
-    assert 'a complete wallet.dat or a TAR package' in guide.VISUALS['Decrypt Backup'][2]
-    assert 'wallet.dat or a standard TAR' in (root / 'config/includes.chroot/usr/lib/core-vault/guide_visuals.py').read_text()
-    from PySide6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QFrame, QLabel
     window = guide.Guide()
     assert len(guide.CHAPTER_META) == len(guide.SECTIONS) == 21
     for row in range(window.nav.count()):
@@ -98,15 +96,16 @@ def main():
             if window.nav.isVisible():
                 assert window.nav.visualItemRect(window.nav.item(row)).width() <= window.nav.viewport().width()
             text = reader_text()
-            assert window.current_description in text, (section, 'missing readable equivalent')
-            canvas = window.viewer.widget().findChild(QLabel, None)
-            pixmaps = [lbl.pixmap() for lbl in window.viewer.widget().findChildren(QLabel) if not lbl.pixmap().isNull()]
-            assert pixmaps, (section, 'missing illustration')
-            assert window.demo.isVisible() == (section == 'Backup components & storage')
+            meta = guide.CHAPTER_META[section]
+            assert meta['hero_title'] in text, (section, 'missing hero banner')
+            assert window.viewer.widget().findChild(QFrame, 'GuideHeroBanner') is not None, (section, 'missing hero frame')
+            assert window.viewer.widget().findChild(QFrame, 'GuideDiagramCanvas') is None, (section, 'legacy diagram canvas present')
+            assert not hasattr(window, 'demo') and not hasattr(window, 'layer_buttons'), 'legacy layer toolbar present'
+            hub_cards = window.viewer.widget().findChildren(QFrame, 'HubCard')
+            assert len(hub_cards) >= 5, (section, 'expected glance + topic cards')
             if output and width == 1366:
                 slug = section.lower().replace(' / ', '-').replace(' & ', '-').replace(' ', '-')
                 window.grab().save(str(output / (slug + '.png')))
-                (output / (slug + '.svg')).write_text(window.current_svg)
             if output and width == 800:
                 slug = section.lower().replace(' / ', '-').replace(' & ', '-').replace(' ', '-')
                 window.grab().save(str(output / ('compact-' + slug + '.png')))
@@ -122,17 +121,6 @@ def main():
                 assert phrase in text, (section, 'required guidance not found')
                 window.grab().save(str(output / (label + '-' + str(width) + '.png')))
             records.append({'viewport':[width,height], 'section':section, 'status':'PASS'})
-        row = list(guide.SECTIONS).index('Backup components & storage')
-        window.nav.setCurrentRow(row)
-        settle()
-        for count in (3, 2, 1):
-            window.layer_buttons.button(count).click()
-            settle()
-            assert window.layer_count == count and window.layer_buttons.checkedId() == count
-            assert window.current_svg.count('GPG passphrase') == count
-            assert window.viewer.horizontalScrollBar().maximum() == 0
-            if output and width == 1366 and count == 3:
-                window.grab().save(str(output / 'encryption-three-layers.png'))
         # The compact chapter selector changes the same content as the sidebar.
         window.section_picker.setCurrentIndex(0)
         settle()
@@ -156,13 +144,14 @@ def main():
     window.reload_theme('light')
     settle()
     assert window.viewer.horizontalScrollBar().maximum() == 0
+    assert window.viewer.widget().findChild(QFrame, 'GuideDiagramCanvas') is None
     window.reload_theme('dark')
     settle()
 
     if output:
         (output / 'checks.json').write_text(json.dumps(records, indent=2) + '\n')
     window.close()
-    print(f'PASS: {len(guide.SECTIONS)} chapters × 4 sizes, 1/2/3-layer component plans, compact navigation, search/theme toggle, current wallet/TAR recovery, readable descriptions, no horizontal overflow')
+    print(f'PASS: {len(guide.SECTIONS)} chapters × 4 sizes, pure card-first layout, compact navigation, search/theme toggle, no legacy diagram canvas, no horizontal overflow')
     print('VAULT GUIDE VISUALS QT CHECK PASSED')
 
 

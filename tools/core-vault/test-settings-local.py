@@ -213,7 +213,74 @@ class SettingsUI(unittest.TestCase):
                 self.assertEqual(os.environ['GDK_SCALE'],'2')
                 self.assertNotIn('QT_SCALE_FACTOR',os.environ)
         finally:
-            home.reaper.stop();home.notice_timer.stop();home.hide();home.deleteLater();APP.processEvents()
+            home.reaper.stop();home.notice_timer.stop();home.theme_timer.stop();home.hide();home.deleteLater();APP.processEvents()
+
+    def test_display_appearance_switch_updates_home_and_settings_live(self):
+        from PySide6.QtGui import qGray
+        source = ROOT / 'config/includes.chroot/usr/local/bin/core-vault-home'
+        assets = ROOT / 'config/includes.chroot/usr/share/core-vault'
+        with patch.object(sys, 'argv', [str(source), '--self-test', '--assets', str(assets)]):
+            namespace = runpy.run_path(str(source), run_name='settings_theme_fixture')
+        with tempfile.TemporaryDirectory() as fake_home:
+            home_dir = Path(fake_home)
+            kpx_dir = home_dir / '.config/keepassxc'
+            kpx_dir.mkdir(parents=True)
+            kpx_ini = kpx_dir / 'keepassxc.ini'
+            kpx_ini.write_text('[GUI]\nApplicationTheme=dark\n', encoding='utf-8')
+            kpx_ini.chmod(0o600)
+            with patch.dict(os.environ, {'HOME': str(home_dir)}), \
+                    patch('pathlib.Path.home', return_value=home_dir):
+                home = namespace['VaultHome']()
+                home._test_size = (800, 600)
+                home.fit_screen()
+                home.show()
+                menu = None
+                display = None
+                try:
+                    for _ in range(4):
+                        APP.processEvents()
+                    menu = vault_settings.open_window(home, 'settings', lambda: vault_settings.VaultSettingsDialog(home))
+                    menu.show()
+                    display = vault_settings.show_display(home)
+                    display.show()
+                    for _ in range(4):
+                        APP.processEvents()
+                    self.assertIs(display.navigation_owner, home)
+                    idx_light = display.appearance.findData('light')
+                    idx_dark = display.appearance.findData('dark')
+                    self.assertGreaterEqual(idx_light, 0)
+                    self.assertGreaterEqual(idx_dark, 0)
+                    display.appearance.setCurrentIndex(idx_light)
+                    for _ in range(6):
+                        APP.processEvents()
+                    self.assertEqual(home.theme_mode, 'light')
+                    self.assertIn('#f7f6f3', home.styleSheet().lower())
+                    self.assertIn('#f7f6f3', menu.styleSheet().lower())
+                    self.assertIn('color: #161616', home.cards[0].title_label.styleSheet().lower())
+                    self.assertIn('ApplicationTheme=classic', kpx_ini.read_text(encoding='utf-8'))
+                    home_bg = home.grab().toImage().pixelColor(2, 2)
+                    menu_bg = menu.grab().toImage().pixelColor(4, 4)
+                    self.assertGreater(qGray(home_bg.rgb()), 200)
+                    self.assertGreater(qGray(menu_bg.rgb()), 200)
+
+                    display.appearance.setCurrentIndex(idx_dark)
+                    for _ in range(6):
+                        APP.processEvents()
+                    self.assertEqual(home.theme_mode, 'dark')
+                    self.assertIn('ApplicationTheme=dark', kpx_ini.read_text(encoding='utf-8'))
+                    home_dark = home.grab().toImage().pixelColor(2, 2)
+                    self.assertLess(qGray(home_dark.rgb()), 40)
+                finally:
+                    if display is not None:
+                        display.close()
+                    if menu is not None:
+                        menu.reject()
+                    home.reaper.stop()
+                    home.notice_timer.stop()
+                    home.theme_timer.stop()
+                    home.hide()
+                    home.deleteLater()
+                    APP.processEvents()
 
 
 if __name__=='__main__':

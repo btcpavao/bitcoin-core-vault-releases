@@ -153,7 +153,8 @@ class PassphraseDialog(QDialog):
         self.destination_error = ''
         self.rows = []
         self.setWindowTitle('Decrypt Encrypted Backup' if recovery else 'Create Encrypted Backup')
-        self.setStyleSheet(_THEME.app_stylesheet())
+        self.theme_mode = _THEME.load_theme()
+        self.setStyleSheet(_THEME.app_stylesheet(self.theme_mode))
         self.resize(680, 690)
         screen = QApplication.primaryScreen()
         if screen:
@@ -248,6 +249,20 @@ class PassphraseDialog(QDialog):
             row.password.setText(value)
         self.rows[0].password.setFocus(Qt.FocusReason.OtherFocusReason)
         self.update_destination()
+        self._theme_timer = QTimer(self)
+        self._theme_timer.setInterval(1500)
+        self._theme_timer.timeout.connect(self._poll_theme)
+        self._theme_timer.start()
+
+    def _poll_theme(self):
+        current = _THEME.load_theme()
+        if current != self.theme_mode:
+            self.theme_mode = current
+            app = QApplication.instance()
+            if app is not None:
+                _THEME.configure_application(app, current)
+            self.setStyleSheet(_THEME.app_stylesheet(current))
+            self.update()
 
     def add_row(self, focus=False):
         if len(self.rows) >= MAX_LAYERS:

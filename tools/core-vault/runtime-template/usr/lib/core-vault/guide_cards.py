@@ -4,6 +4,7 @@ from __future__ import annotations
 from html import escape, unescape
 from html.parser import HTMLParser
 import math
+import re
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
@@ -584,7 +585,12 @@ class _SectionParser(HTMLParser):
         elif tag == 'tr' and self._row is not None and self._table is not None:
             if self._row:
                 if all(k == 'th' for k, _ in self._row) and not self._table['headers']:
-                    self._table['headers'] = [unescape(v) for _, v in self._row]
+                    clean_headers = []
+                    for _, raw_hdr in self._row:
+                        hdr = re.sub(r'\s*<br\s*/?>\s*', ' · ', raw_hdr, flags=re.IGNORECASE)
+                        hdr = re.sub(r'<[^>]+>', '', hdr)
+                        clean_headers.append(unescape(hdr).strip())
+                    self._table['headers'] = clean_headers
                 else:
                     self._table['rows'].append([v for _, v in self._row])
             self._row = None

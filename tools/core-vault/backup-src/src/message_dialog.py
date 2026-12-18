@@ -2,7 +2,7 @@
 """Dark result/error dialog. Only explicit non-secret status text is presented."""
 from pathlib import Path
 import sys
-from PySide6.QtCore import Qt, QRectF, QPointF
+from PySide6.QtCore import Qt, QRectF, QPointF, QTimer
 from PySide6.QtGui import QFont, QIcon, QPainter, QColor, QPen, QPixmap
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
                                QPushButton, QVBoxLayout)
@@ -64,11 +64,14 @@ class ResultDialog(QDialog):
     def __init__(self, text, error=False, parent=None, *, operation=None, external=False):
         super().__init__(parent)
         self.setObjectName('VaultResultDialog')
+        self._error = error
         recovery = operation == 'recovery'
+        self._recovery = recovery
+        self._theme_mode = _THEME.load_theme()
         self.setWindowTitle('Bitcoin Core Vault — GPG Recovery' if recovery else
                             'Bitcoin Core Vault — Encrypted Backup')
         self.setWindowIcon(QIcon(status_icon(error, recovery)))
-        self.setStyleSheet(_THEME.app_stylesheet())
+        self.setStyleSheet(_THEME.app_stylesheet(self._theme_mode))
         self.setModal(True)
         self.resize(620, 290)
         self.setMinimumWidth(450)
@@ -110,6 +113,22 @@ class ResultDialog(QDialog):
         self.ok_button.setDefault(True)
         buttons.addWidget(self.ok_button)
         outer.addLayout(buttons)
+        self._theme_timer = QTimer(self)
+        self._theme_timer.setInterval(1500)
+        self._theme_timer.timeout.connect(self._poll_theme)
+        self._theme_timer.start()
+
+    def _poll_theme(self):
+        current = _THEME.load_theme()
+        if current != self._theme_mode:
+            self._theme_mode = current
+            app = QApplication.instance()
+            if app is not None:
+                _THEME.configure_application(app, current)
+            self.setWindowIcon(QIcon(status_icon(self._error, self._recovery)))
+            self.icon_label.setPixmap(status_icon(self._error, self._recovery).scaled(48, 48, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.setStyleSheet(_THEME.app_stylesheet(current))
+            self.update()
 
 
 def show_message(text, error=False, *, operation=None, external=False):

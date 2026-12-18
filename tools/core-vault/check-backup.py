@@ -3,7 +3,7 @@
 from pathlib import Path
 import argparse, ast, hashlib, io, runpy, subprocess, tarfile
 VERSION='0.7.7'
-PACKAGE_SHA='7cd3e337dea1fe2b44606a0fcd3cdcffd78c6dc1b59e13fe63ef285c7a246fb7'
+PACKAGE_SHA='df79f3e09aa51a9980b53a9388807582ad73332045239462221829b669c4607d'
 
 def require(ok, text):
     if not ok: raise RuntimeError(text)

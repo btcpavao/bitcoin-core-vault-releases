@@ -651,15 +651,22 @@ button:focus {{
 
 def _sync_keepassxc_theme(home: Path, mode: str) -> None:
     cfg = home / '.config/keepassxc/keepassxc.ini'
-    if not cfg.is_file() or cfg.is_symlink():
+    if cfg.is_symlink():
         return
     try:
-        st = cfg.lstat()
-        if st.st_uid != os.getuid() or (st.st_mode & 0o077) != 0:
-            return
-        raw = cfg.read_text(encoding='utf-8')
+        kpx_theme = 'classic' if mode == 'light' else 'dark'
+        target = f'ApplicationTheme={kpx_theme}'
+        if cfg.is_file():
+            st = cfg.lstat()
+            if st.st_uid != os.getuid() or (st.st_mode & 0o077) != 0:
+                return
+            raw = cfg.read_text(encoding='utf-8')
+        else:
+            skel = Path('/etc/skel/.config/keepassxc/keepassxc.ini')
+            if not skel.is_file() or skel.is_symlink():
+                return
+            raw = skel.read_text(encoding='utf-8')
         lines = raw.splitlines()
-        target = f'ApplicationTheme={mode}'
         if any(line.startswith('ApplicationTheme=') for line in lines):
             new_lines = [target if line.startswith('ApplicationTheme=') else line for line in lines]
         elif '[GUI]' in lines:
@@ -687,17 +694,17 @@ def sync_desktop_theme(mode: str) -> None:
             f'gtk-application-prefer-dark-theme={prefer_dark}\n'
             'gtk-icon-theme-name=Adwaita\ngtk-recent-files-enabled=false\n'
             'gtk-recent-files-max-age=0\n',
-            mode=0o644,
+            mode=0o600,
         )
-        _atomic_write_text(home / '.config/gtk-3.0/gtk.css', _gtk3_css(mode), mode=0o644)
+        _atomic_write_text(home / '.config/gtk-3.0/gtk.css', _gtk3_css(mode), mode=0o600)
         _atomic_write_text(
             home / '.config/gtk-4.0/settings.ini',
             f'[Settings]\ngtk-theme-name={gtk_theme}\n'
             f'gtk-application-prefer-dark-theme={prefer_dark}\n'
             'gtk-icon-theme-name=Adwaita\ngtk-recent-files-enabled=false\n',
-            mode=0o644,
+            mode=0o600,
         )
-        _atomic_write_text(home / '.config/gtk-4.0/gtk.css', _gtk4_css(mode), mode=0o644)
+        _atomic_write_text(home / '.config/gtk-4.0/gtk.css', _gtk4_css(mode), mode=0o600)
         term_fg = '#e5e5e5' if mode == 'dark' else '#161616'
         term_bg = '#0a0a0a' if mode == 'dark' else '#faf9f6'
         term_sel_bg = '#343434' if mode == 'dark' else '#e2dfd7'
@@ -707,7 +714,7 @@ def sync_desktop_theme(mode: str) -> None:
             f"ColorCursor={p['accent']}\nColorSelectionUseDefault=FALSE\n"
             f'ColorSelectionBackground={term_sel_bg}\nColorSelection={term_fg}\n'
             'ScrollingBar=TERMINAL_SCROLLBAR_RIGHT\nMiscMenubarDefault=TRUE\n',
-            mode=0o644,
+            mode=0o600,
         )
     except (OSError, ValueError):
         pass

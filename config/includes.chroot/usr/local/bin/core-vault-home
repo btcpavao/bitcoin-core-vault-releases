@@ -403,9 +403,13 @@ class VaultHome(QWidget):
         self.notice_timer = QTimer(self)
         self.notice_timer.setInterval(1500)
         self.notice_timer.timeout.connect(self.poll_ram_notice)
+        self.theme_timer = QTimer(self)
+        self.theme_timer.setInterval(1500)
+        self.theme_timer.timeout.connect(self._poll_theme)
         QApplication.instance().aboutToQuit.connect(self.stop_ram_notice)
         if not (args.preview or args.self_test):
             self.notice_timer.start()
+            self.theme_timer.start()
             QTimer.singleShot(0, lambda: self.poll_ram_notice()
                               if self.notice_timer.isActive() else None)
 
@@ -651,6 +655,8 @@ class VaultHome(QWidget):
     @Slot()
     def stop_ram_notice(self):
         self.notice_timer.stop()
+        if hasattr(self, 'theme_timer'):
+            self.theme_timer.stop()
         if self.notice_job is not None:
             self.notice_job.wait()  # Metadata scan has its own time/entry bounds.
 
@@ -798,9 +804,11 @@ class VaultHome(QWidget):
         logo.setFixedSize(logo_size, logo_size)
         logo.setPixmap(self._home_logo.scaled(logo_size, logo_size,
                                              Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        for name, size in (('MainTitle', title_size), ('MainSubtitle', subtitle_size)):
+        p = palette(getattr(self, 'theme_mode', 'dark'))
+        for name, size, color_key in (('MainTitle', title_size, 'text'),
+                                      ('MainSubtitle', subtitle_size, 'muted')):
             label = self.header.findChild(QLabel, name)
-            label.setStyleSheet('font-size: %dpx;' % size)
+            label.setStyleSheet(f'font-size: {size}px; color: {p[color_key]};')
         self.header.layout().setSpacing(8 if level == 0 else 4)
         header_index = self.body_layout.indexOf(self.header)
         self.body_layout.itemAt(header_index + 1).spacerItem().changeSize(0, gap)
@@ -809,8 +817,10 @@ class VaultHome(QWidget):
             layout.setContentsMargins(8 if level == 0 else 6, margin,
                                       8 if level == 0 else 6, margin)
             layout.setSpacing(spacing)
-            card.title_label.setStyleSheet('font-size: %dpx;' % card_title)
-            card.description_label.setStyleSheet('font-size: %dpx;' % card_detail)
+            title_color = p['text'] if card.isEnabled() else p['disabled_text']
+            detail_color = p['muted'] if card.isEnabled() else p['disabled_text']
+            card.title_label.setStyleSheet(f'font-size: {card_title}px; color: {title_color};')
+            card.description_label.setStyleSheet(f'font-size: {card_detail}px; color: {detail_color};')
             card.title_label.ensurePolished()
             card.description_label.ensurePolished()
             if not hasattr(card, '_home_icon'):
@@ -826,7 +836,7 @@ class VaultHome(QWidget):
                 0, 24 if level == 0 else 8)
             self.activity_row.layout().setSpacing(8 if level == 0 else 4)
             self.activity_text.setStyleSheet(
-                'font-style:italic; font-size:%dpx;' % (14 if level == 0 else 12))
+                f"font-style:italic; font-size:{14 if level == 0 else 12}px; color:{p['text']};")
         self.body_layout.invalidate()
 
     def layout_cards(self):
@@ -1011,6 +1021,11 @@ class VaultHome(QWidget):
         from vault_time_ui import VaultDateTimeDialog
         return module.open_window(self, 'date_time', lambda: VaultDateTimeDialog(self))
 
+    def _poll_theme(self):
+        current = load_theme()
+        if current != self.theme_mode:
+            self.apply_appearance(current)
+
     def apply_appearance(self, mode=None):
         mode = load_theme() if mode is None else mode
         self.theme_mode = mode
@@ -1019,11 +1034,15 @@ class VaultHome(QWidget):
             configure_application(app, mode)
             app.setFont(QFont('DejaVu Sans', 10))
         self.setStyleSheet(app_stylesheet(mode) + desktop_stylesheet(mode))
+        level = getattr(self, '_home_density', 0)
+        self._home_density = None
+        self.apply_home_density(0 if level is None else level)
         self.clock.setIcon(footer_vector_icon('clock', mode))
         self.settings_button.setIcon(footer_vector_icon('settings', mode))
         self.restart_button.setIcon(footer_vector_icon('restart', mode))
         self.shutdown_button.setIcon(footer_vector_icon('shutdown', mode))
         self.position_ram_notice()
+        self.update()
         for window in list(getattr(self, '_settings_windows', {}).values()):
             if window is None:
                 continue
@@ -1031,6 +1050,7 @@ class VaultHome(QWidget):
                 window.reload_theme(mode)
             elif hasattr(window, 'setStyleSheet'):
                 window.setStyleSheet(app_stylesheet(mode))
+                window.update()
 
     def display_settings(self, imported_profile=None):
         return self.settings_module().show_display(self, imported_profile)

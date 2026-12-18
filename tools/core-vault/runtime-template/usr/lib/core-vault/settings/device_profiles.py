@@ -119,6 +119,14 @@ class DeviceProfilesDialog(QDialog):
         self.displays.setEnabled(self.profile is not None and self.profile['display'] is not None)
         job.deleteLater()
 
+    def reload_theme(self, mode=None):
+        if self.product == 'node':
+            from theme import app_stylesheet
+        else:
+            from vault_settings import app_stylesheet
+        self.setStyleSheet(app_stylesheet(mode))
+        self.update()
+
     def review_displays(self):
         if self.profile is None or self.profile['display'] is None:
             return

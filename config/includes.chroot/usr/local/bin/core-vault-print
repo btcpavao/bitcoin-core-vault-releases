@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrinterInfo
 from PySide6.QtWidgets import (
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/core-vault'))
-from theme import app_stylesheet, configure_application
+from theme import app_stylesheet, configure_application, load_theme
 
 STYLE = app_stylesheet('dark')
 
@@ -128,7 +128,13 @@ class PrintCenter(QWidget):
         super().__init__()
         self.setWindowTitle('Print & Labels')
         self.resize(720, 520)
-        self.setStyleSheet(app_stylesheet())
+        self.theme_mode = load_theme()
+        self.setStyleSheet(app_stylesheet(self.theme_mode))
+        self._active_child = None
+        self._theme_timer = QTimer(self)
+        self._theme_timer.setInterval(1500)
+        self._theme_timer.timeout.connect(self._poll_theme)
+        self._theme_timer.start()
         outer = QVBoxLayout(self)
         title = QLabel('Print & Labels')
         title.setObjectName('Title')
@@ -201,11 +207,38 @@ class PrintCenter(QWidget):
             else:
                 QMessageBox.information(self, 'Print job sent', result.stdout.strip() or 'The PDF was sent to the printer.')
 
+    def _poll_theme(self):
+        current = load_theme()
+        if current != self.theme_mode:
+            self.reload_theme(current)
+
+    def reload_theme(self, mode=None):
+        self.theme_mode = load_theme() if mode is None else mode
+        app = QApplication.instance()
+        if app is not None:
+            configure_application(app, self.theme_mode)
+        css = app_stylesheet(self.theme_mode)
+        self.setStyleSheet(css)
+        self.update()
+        if self._active_child is not None:
+            self._active_child.setStyleSheet(css)
+            self._active_child.update()
+
     def recovery(self):
-        RecoveryDialog(self).exec()
+        dlg = RecoveryDialog(self)
+        self._active_child = dlg
+        try:
+            dlg.exec()
+        finally:
+            self._active_child = None
 
     def media_label(self):
-        LabelDialog(self).exec()
+        dlg = LabelDialog(self)
+        self._active_child = dlg
+        try:
+            dlg.exec()
+        finally:
+            self._active_child = None
 
     def test_page(self):
         print_text(self, 'Bitcoin Core Vault test page',
