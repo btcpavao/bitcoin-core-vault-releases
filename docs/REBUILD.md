@@ -1,16 +1,16 @@
-# Inspect and build Vault v1.0.0
+# Inspect and build Vault v1.0.1
 
-The release file is `bitcoin-core-vault-v1.0.0-amd64.iso`, **1,133,379,584 bytes**, with SHA-256:
+The release file is `bitcoin-core-vault-v1.0.1-amd64.iso`, **1,202,388,992 bytes**, with SHA-256:
 
 ```text
-ecb9a9a75902061b5a689740f152b4dbab2da684eca7ddf6200737aaf1dcf137
+9c4266738ade2446ca33e5385eff52cdf6d043fba0a6c6e0fd09e0dc9e0db3ff
 ```
 
-This is the exact locally assembled image approved for publication after 2-disk UEFI/Legacy BIOS VM checks and ThinkPad T550 hardware testing. The tagged source, matching native Calamares source companion, pinned input manifests, and retained build evidence support inspection and further builds. **A fresh independent build producing this complete v1.0.0 ISO byte for byte has not been demonstrated.**
+This is the exact locally assembled image approved for publication after final-ISO gates and physical hardware testing. The tagged source, matching native Calamares source companion, pinned input manifests, and retained build evidence support inspection and further builds. **A fresh independent build producing this complete v1.0.1 ISO byte for byte has not been demonstrated.**
 
 ## 1. Authenticate the release files
 
-Download the ISO, `SHA256SUMS`, `SHA256SUMS.asc`, `btcpavao-pgp.asc`, and `SOURCE-COMMIT.txt` from the [v1.0.0 release](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/tag/v1.0.0) into one directory. The project source snapshot is `bitcoin-core-vault-v1.0.0-source.tar.gz`; the patched installer source is `bitcoin-core-vault-v1.0.0-calamares-source.tar.xz`. Both companions are covered by the same checksum list.
+Download the ISO, `SHA256SUMS`, `SHA256SUMS.asc`, `btcpavao-pgp.asc`, and `SOURCE-COMMIT.txt` from the [v1.0.1 release](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/tag/v1.0.1) into one directory. The project source snapshot is `bitcoin-core-vault-v1.0.1-source.tar.gz`; the patched installer source is `bitcoin-core-vault-v1.0.1-calamares-source.tar.xz`. Both companions are covered by the same checksum list.
 
 Inspect the signing key with `gpg --show-keys --with-fingerprint btcpavao-pgp.asc` and confirm all 40 characters through a separate channel you trust:
 
@@ -29,7 +29,7 @@ In Bash with GnuPG 2.4.7 or newer, run the following from the download directory
   gpg --no-options --homedir "$vault_keyring" --batch --no-auto-key-retrieve \
     --assert-signer 787A2AAFB0D119CA0522B2A5B9C99AF8578896D0 \
     --verify SHA256SUMS.asc SHA256SUMS
-  for file in bitcoin-core-vault-v1.0.0-amd64.iso SOURCE-COMMIT.txt; do
+  for file in bitcoin-core-vault-v1.0.1-amd64.iso SOURCE-COMMIT.txt; do
     awk -v name="$file" '$2 == name || $2 == "*" name {print; n++} END {if (n != 1) exit 1}' SHA256SUMS |
       sha256sum --strict --check -
   done
@@ -43,31 +43,31 @@ The signature must match the confirmed key and both files must report `OK`. To v
 ```bash
 git clone https://github.com/btcpavao/bitcoin-core-vault-releases.git vault-source
 cd vault-source
-git switch --detach v1.0.0
+git switch --detach v1.0.1
 git rev-parse HEAD
 ```
 
 Compare the printed revision with the authenticated `SOURCE-COMMIT.txt`. The source tarball contains the tagged files; a Git checkout also preserves the published history for reviewing changes.
 
 ```bash
-git diff --stat v0.9.0 v1.0.0
-git diff v0.9.0 v1.0.0 -- config tools docs .github
+git diff --stat v1.0.0 v1.0.1
+git diff v1.0.0 v1.0.1 -- config tools docs .github
 ```
 
 The runtime files in `config/includes.chroot/` are copied into Vault. The paired files under `tools/core-vault/runtime-template/` are the maintained templates. Inspect the installer model/guards, device-settings persistence, time helpers, Home and taskbar together with their package manifests.
 
 ### Local assembly notes
 
-Vault v1.0.0 was assembled locally on top of the verified `v0.9.0` base image (`615067c09f573a4476c7039adc90e58f75a46bdf20a028fd3c58f3e300c832fe`) with rebuilt `calamares_3.3.14-1+corevault12multidisk1_amd64.deb`, `core-vault-backup_0.7.7_all.deb`, and updated Vault runtime overlays. All release-tree source and final-ISO payload gates (`check-live-iso.py`, `check-installer-iso.py`, `check-backup-iso.py`, `check-shred-iso.py`, `check-private-session.py --iso`) pass directly against the released image.
+Vault v1.0.1 was assembled locally on top of the verified `v1.0.0` base image (`ecb9a9a75902061b5a689740f152b4dbab2da684eca7ddf6200737aaf1dcf137`) with rebuilt `calamares_3.3.14-1+corevault13sharp1_amd64.deb`, latest Debian 13 OS package updates (`linux-image-6.12.122+deb13-amd64`, `0 upgraded`), and updated Vault SVG/tooltip overlays. All release-tree source and final-ISO payload gates (`check-live-iso.py`, `check-installer-iso.py`, `check-backup-iso.py`, `check-shred-iso.py`, `check-private-session.py --iso`) pass directly against the released image.
 
 ## 3. Understand the release inputs
 
 | Input | Authoritative record |
 | --- | --- |
-| Approved ISO, original local candidate identity and release validation scope | Release `BUILD-PROVENANCE.json`, `BUILD-INFO.json` and [release notes](RELEASE-v1.0.0.md) |
-| Calamares `3.3.14-1+corevault12multidisk1` | `build-assets/core-vault-calamares-v1/package.json`, `tools/core-vault/calamares/shared/`, and `bitcoin-core-vault-v1.0.0-calamares-source.tar.xz` |
+| Approved ISO, original local candidate identity and release validation scope | Release `BUILD-PROVENANCE.json`, `BUILD-INFO.json` and [release notes](RELEASE-v1.0.1.md) |
+| Calamares `3.3.14-1+corevault13sharp1` | `build-assets/core-vault-calamares-v1/package.json`, `tools/core-vault/calamares/shared/`, and `bitcoin-core-vault-v1.0.1-calamares-source.tar.xz` |
 | `core-vault-backup` `0.7.7` | `tools/core-vault/backup-src/` and `core-vault-backup_0.7.7_all.deb` |
-| Apple T2 kernel & firmware pins | Inherited unchanged from `v0.9.0` base ISO |
+| Apple T2 kernel & firmware pins | Inherited unchanged from `v1.0.0` / `v0.9.0` base ISO |
 | T2 kernel and Intel/AMD graphics firmware | `tools/core-vault/manifests/t2-hardware-release.json` and its archived signed metadata under `build-assets/core-vault-t2-v1/` |
 | Unmodified Bitcoin Core and KeePassXC releases | Project release/provenance records and `prepare-keepassxc.py` / `check-core-release.py` |
 | Complete installed package inventory | Release `image-packages.tsv` |
@@ -94,7 +94,7 @@ sudo apt-get install --no-install-recommends \
   libxcb-cursor0 libxkbcommon-x11-0 libfuse2t64
 ```
 
-From the clean `v1.0.0` checkout:
+From the clean `v1.0.1` checkout:
 
 ```bash
 export QT_QPA_PLATFORM=offscreen
@@ -102,19 +102,19 @@ export PYTHONDONTWRITEBYTECODE=1
 bash tools/core-vault/build-live-iso.sh
 ```
 
-The entry point prepares the pinned KeePassXC and T2 inputs, checks the reviewed project packages and runtime, invokes `live-build`, and then runs its image-content gates. Its output is `live-image-amd64.hybrid.iso`. Required locally modified package inputs, including the reviewed Calamares `3.3.14-1+corevault12multidisk1` package, remain in the release source; the large upstream T2 kernel and two firmware packages are fetched using their manifests. Previously downloaded T2 packages can be staged with `python3 tools/core-vault/prepare-t2-hardware.py --input-dir /path/to/verified-downloads`.
+The entry point prepares the pinned KeePassXC and T2 inputs, checks the reviewed project packages and runtime, invokes `live-build`, and then runs its image-content gates. Its output is `live-image-amd64.hybrid.iso`. Required locally modified package inputs, including the reviewed Calamares `3.3.14-1+corevault13sharp1` package, remain in the release source; the large upstream T2 kernel and two firmware packages are fetched using their manifests. Previously downloaded T2 packages can be staged with `python3 tools/core-vault/prepare-t2-hardware.py --input-dir /path/to/verified-downloads`.
 
-This complete fresh build was **not executed as part of v1.0.0 publication**. This section documents the functional source-build entry point; it does not certify a successful clean rebuild or equality with the released file. Preserve failures and logs instead of disabling a failing gate. Changes in Debian inputs, packaging metadata, filesystem layout and timestamps can change the output bytes.
+This complete fresh build was **not executed as part of v1.0.1 publication**. This section documents the functional source-build entry point; it does not certify a successful clean rebuild or equality with the released file. Preserve failures and logs instead of disabling a failing gate. Changes in Debian inputs, packaging metadata, filesystem layout and timestamps can change the output bytes.
 
-`tools/rebuild/build-release.sh` and the earlier native wrapper are historical recipes. Their v0.8.0/corevault6 assumptions do not produce the published v1.0.0 image. Original binary comparison gates remain intact; matching current native package bytes have not been demonstrated with this recipe. Use the [v0.8.0 tag](https://github.com/btcpavao/bitcoin-core-vault-releases/blob/v0.8.0/docs/REBUILD.md) when following that historical recipe. Preserved documentation is also under [history/v0.8.0](history/v0.8.0/INDEX.md).
+`tools/rebuild/build-release.sh` and the earlier native wrapper are historical recipes. Their v0.8.0/corevault6 assumptions do not produce the published v1.0.1 image. Original binary comparison gates remain intact; matching current native package bytes have not been demonstrated with this recipe. Use the [v0.8.0 tag](https://github.com/btcpavao/bitcoin-core-vault-releases/blob/v0.8.0/docs/REBUILD.md) when following that historical recipe. Preserved documentation is also under [history/v0.8.0](history/v0.8.0/INDEX.md).
 
 ## 5. Compare without assuming the result
 
 After authenticating the download, an independently built image can be compared with it:
 
 ```bash
-sha256sum live-image-amd64.hybrid.iso /path/to/bitcoin-core-vault-v1.0.0-amd64.iso
-cmp -- live-image-amd64.hybrid.iso /path/to/bitcoin-core-vault-v1.0.0-amd64.iso
+sha256sum live-image-amd64.hybrid.iso /path/to/bitcoin-core-vault-v1.0.1-amd64.iso
+cmp -- live-image-amd64.hybrid.iso /path/to/bitcoin-core-vault-v1.0.1-amd64.iso
 ```
 
-`cmp` succeeds only if every byte matches. No such successful comparison is asserted for v1.0.0. Retain the source revision, package list, build log, hashes and first failing check when reporting a difference. [Native-package source details](NATIVE-REBUILD.md) distinguish inspecting or compiling a patched application from reproducing the entire ISO.
+`cmp` succeeds only if every byte matches. No such successful comparison is asserted for v1.0.1. Retain the source revision, package list, build log, hashes and first failing check when reporting a difference. [Native-package source details](NATIVE-REBUILD.md) distinguish inspecting or compiling a patched application from reproducing the entire ISO.
