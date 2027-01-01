@@ -43,7 +43,7 @@ for forbidden in ('XTestFake','XWarpPointer','XSetInputFocus','requestActivate('
                   'xdotool','LD_PRELOAD','get_action_iface','Atspi.init'):
     assert forbidden not in source,forbidden
 assert hashlib.sha256((INC/'usr/local/bin/bitcoin-qt').read_bytes()).hexdigest()==(
-    'd43632a3e54dfb181ba045db2a5b1ec2396a1acdda010e3b6d07b2e21c69c183')
+    'edc5afe012425e1bd0726bf5fe9d11b85f3c31016b5bee149d6032be9987b95b')
 for base in (INC,ROOT/'tools/core-vault/runtime-template'):
     for name in ('core-vault-core-cover','core-vault-core-startup-guard'):
         assert not (base/'usr/local/bin'/name).exists()

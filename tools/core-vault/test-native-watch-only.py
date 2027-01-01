@@ -48,7 +48,7 @@ def main():
             for _ in range(150):
                 if proc.poll() is not None: raise RuntimeError(proc.stderr.read().decode())
                 try:
-                    assert rpc('getnetworkinfo')['version'] == 320100
+                    assert rpc('getnetworkinfo')['version'] == 320200
                     break
                 except RuntimeError: time.sleep(.1)
             else: raise RuntimeError('Core did not become ready')

@@ -42,7 +42,7 @@ def prepare(directory, revision):
     if not re.fullmatch('[0-9a-f]{40}', revision):
         raise ValueError('Use the full candidate source commit ID.')
     expected = {name: digest(committed(revision, path)) for name, path in SOURCE_FILES.items()}
-    binaries = json.loads(committed(revision, 'provenance/32.1/verification.json'))['binaries']
+    binaries = json.loads(committed(revision, 'provenance/32.2/verification.json'))['binaries']
     for name in CORE_BINARIES:
         if not re.fullmatch('[0-9a-f]{64}', binaries[name]):
             raise ValueError(f'Invalid upstream digest for {name}')

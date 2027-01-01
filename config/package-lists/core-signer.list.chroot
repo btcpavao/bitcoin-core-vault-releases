@@ -15,7 +15,7 @@ fonts-dejavu-core
 # Removable media
 udisks2
 
-# Bitcoin Core 32.1 runtime libraries
+# Bitcoin Core 32.2 runtime libraries
 libbrotli1
 libbz2-1.0
 libc6

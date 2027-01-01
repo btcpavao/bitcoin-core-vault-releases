@@ -25,7 +25,7 @@ import time
 
 CORE = Path('/usr/local/bin/bitcoin-qt')
 CLI = Path('/usr/local/bin/bitcoin-cli')
-CORE_SHA256 = 'd43632a3e54dfb181ba045db2a5b1ec2396a1acdda010e3b6d07b2e21c69c183'
+CORE_SHA256 = 'edc5afe012425e1bd0726bf5fe9d11b85f3c31016b5bee149d6032be9987b95b'
 PLATFORM = 'xcb'
 # Per-format operation allowance for slow TCG. The caller's whole-probe
 # watchdog also covers initial attestation and the separate bounded cleanup.

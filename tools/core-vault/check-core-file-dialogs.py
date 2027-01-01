@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ACTIVE = ROOT / 'config/includes.chroot/usr/local/bin/core-vault-core-file-dialogs'
 TEMPLATE = ROOT / 'tools/core-vault/runtime-template/usr/local/bin/core-vault-core-file-dialogs'
 CORE = ROOT / 'config/includes.chroot/usr/local/bin/bitcoin-qt'
-OFFICIAL_CORE_SHA256 = 'd43632a3e54dfb181ba045db2a5b1ec2396a1acdda010e3b6d07b2e21c69c183'
+OFFICIAL_CORE_SHA256 = 'edc5afe012425e1bd0726bf5fe9d11b85f3c31016b5bee149d6032be9987b95b'
 
 
 def main():

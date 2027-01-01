@@ -1,0 +1,21 @@
+{
+  "version": "32.2",
+  "source_url": "https://bitcoincore.org/bin/bitcoin-core-32.2/",
+  "verified_signers": [
+    "152812300785C96444D3334D17565732E08E5E41",
+    "0AD83877C1F0CD1EE9BD660AD7CC770B81FD22A8",
+    "CFB16E21C950F67FA95E558F2EEB9F5CC09526C1",
+    "D1DBF2C4B96F2DEBF4C16654410108112E7EA81F",
+    "E61773CD6E01040E2F1BD78CE7E2984B6289C93A",
+    "ED9BDF7AD6A55E232E84524257FF9BDBCC301009"
+  ],
+  "archives": {
+    "bitcoin-32.2-x86_64-linux-gnu.tar.gz": "e0e6c28d2e692fc1ba9f8c2878bf34af58fbbef675c6b5f5eec144ff6b3a1294",
+    "bitcoin-32.2.tar.gz": "690b67bddadc5e86f12b375b23524f55d33608d39278d0d0e5391af59d19bc6b"
+  },
+  "binaries": {
+    "bitcoin-qt": "edc5afe012425e1bd0726bf5fe9d11b85f3c31016b5bee149d6032be9987b95b",
+    "bitcoin-cli": "8e7fa660aeb88a1fdb1c1cb4be38ced75600d06e78a4368c7a9cd114d673fc27"
+  },
+  "keys_source": "Existing Vault repository release-keys.asc"
+}

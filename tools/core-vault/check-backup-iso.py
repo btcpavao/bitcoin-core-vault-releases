@@ -58,8 +58,8 @@ def check(squash):
     for name in ('usr/bin/tesseract','usr/share/tesseract-ocr/5/tessdata/eng.traineddata','usr/local/bin/core-vault-hide-sync'):
         if name not in manifest['files'] or hashlib.sha256(get(name)).hexdigest()!=manifest['files'][name]:
             raise RuntimeError('Installed native Hide payload hash mismatch: '+name)
-    if hashlib.sha256(get('usr/local/bin/bitcoin-qt')).hexdigest()!='d43632a3e54dfb181ba045db2a5b1ec2396a1acdda010e3b6d07b2e21c69c183':
-        raise RuntimeError('Original Bitcoin Core 32.1 binary identity changed')
+    if hashlib.sha256(get('usr/local/bin/bitcoin-qt')).hexdigest()!='edc5afe012425e1bd0726bf5fe9d11b85f3c31016b5bee149d6032be9987b95b':
+        raise RuntimeError('Original Bitcoin Core 32.2 binary identity changed')
     home=get('usr/local/bin/core-vault-home').decode()
     if 'VAULT_OPTICAL_ICONS_V1' not in home or 'VAULT_POWER_ICON_BUTTONS_V1' not in home:
         raise RuntimeError('ISO lacks normalized icons or power icon buttons')

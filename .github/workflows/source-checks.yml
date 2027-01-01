@@ -179,13 +179,13 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - name: Verify unmodified Core 32.1 executables
+      - name: Verify unmodified Core 32.2 executables
         run: |
           set -euo pipefail
-          # Exact upstream hashes recorded in provenance/32.1/verification.json.
+          # Exact upstream hashes recorded in provenance/32.2/verification.json.
           sha256sum --check <<'SUMS'
-          d43632a3e54dfb181ba045db2a5b1ec2396a1acdda010e3b6d07b2e21c69c183  config/includes.chroot/usr/local/bin/bitcoin-qt
-          83dad233fb62b1b2931efd446f7c66fe02585055143e0f0087c742732c75b52d  config/includes.chroot/usr/local/bin/bitcoin-cli
+          edc5afe012425e1bd0726bf5fe9d11b85f3c31016b5bee149d6032be9987b95b  config/includes.chroot/usr/local/bin/bitcoin-qt
+          8e7fa660aeb88a1fdb1c1cb4be38ced75600d06e78a4368c7a9cd114d673fc27  config/includes.chroot/usr/local/bin/bitcoin-cli
           SUMS
 
       - name: Test GPG backup, restoration and recovered-wallet PSBT signing
@@ -244,13 +244,13 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl python3 bubblewrap
-      - name: Verify and unpack pinned upstream Core 32.1
+      - name: Verify and unpack pinned upstream Core 32.2
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --proto '=https' --tlsv1.2 --output /tmp/core.tar.gz https://bitcoincore.org/bin/bitcoin-core-32.1/bitcoin-32.1-x86_64-linux-gnu.tar.gz
+          curl --fail --location --proto '=https' --tlsv1.2 --output /tmp/core.tar.gz https://bitcoincore.org/bin/bitcoin-core-32.2/bitcoin-32.2-x86_64-linux-gnu.tar.gz
           # Exact archive hash recorded with the verified upstream signatures.
-          echo '61545c17c3120fb7412f896d248b11993af04ec8817aad3649c55b2afb044963  /tmp/core.tar.gz' | sha256sum --check
+          echo 'e0e6c28d2e692fc1ba9f8c2878bf34af58fbbef675c6b5f5eec144ff6b3a1294  /tmp/core.tar.gz' | sha256sum --check
           tar -xzf /tmp/core.tar.gz -C /tmp
       - name: Test native watch-only export, restoration and regtest PSBT
-        run: python3 tools/core-vault/test-native-watch-only.py --core-bin /tmp/bitcoin-32.1/bin
+        run: python3 tools/core-vault/test-native-watch-only.py --core-bin /tmp/bitcoin-32.2/bin
