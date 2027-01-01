@@ -2,7 +2,7 @@
 
 Bitcoin Core Vault is a dedicated offline environment for creating and restoring
 Bitcoin Core wallets, signing PSBTs and exporting encrypted wallet backups. It
-uses Debian 13 Trixie on amd64 and the unmodified Bitcoin Core 32.1 application.
+uses Debian 13 Trixie on amd64 and the unmodified Bitcoin Core 32.2 application.
 Use a separate online Bitcoin Core node to prepare transactions and broadcast
 the signed result.
 
@@ -10,11 +10,11 @@ Run Vault as a Live RAM session or install its operating system on an internal
 disk. In both modes, the Vault account's home and private working data stay in
 RAM. Export the files you want to keep before ending the session.
 
-**[Download Bitcoin Core Vault v1.0.1 for amd64](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.1/bitcoin-core-vault-v1.0.1-amd64.iso).** This release adds crisp vector SVG/HiDPI logos across the desktop and installer, descriptive Settings hover help tooltips, and updated Debian 13 packages (`linux-image-6.12.122+deb13-amd64`, `0 upgraded` against Debian 13 mirrors) on top of the `v1.0.0` Light/Dark themes, card-first Vault Guide, and multi-disk Calamares fixes.
+**[Download Bitcoin Core Vault v1.0.2 for amd64](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.2/bitcoin-core-vault-v1.0.2-amd64.iso).** This release upgrades bundled Bitcoin Core to **32.2** (restoring PSBT v0 defaults in Core GUI), updates Debian 13 packages cleanly from pinned January 1, 2027 snapshots (`linux-image-6.12.124+deb13-amd64`, `sudo 1.9.16p2-3+deb13u9`), and switches the pinned Apple T2 kernel input to its immutable `v6.18.64-1` release URL on top of `v1.0.1` and `v1.0.0`.
 
-[Verify the signed download](#release-verification-and-status) · [Inspect the source and build status](docs/REBUILD.md) · [Release notes](docs/RELEASE-v1.0.1.md)
+[Verify the signed download](#release-verification-and-status) · [Inspect the source and build status](docs/REBUILD.md) · [Release notes](docs/RELEASE-v1.0.2.md)
 
-The published ISO is the exact locally built image approved after final-ISO content checks and hardware testing. Its source, Calamares source companion, package inventory, and validation records are supplied. An independent byte-identical rebuild of **v1.0.1** has not been established.
+The published ISO is a clean from-scratch `live-build` image built against pinned January 1, 2027 Debian 13 snapshots and verified against all final-ISO content gates. Its source, Calamares source companion, package inventory, and validation records are supplied. An independent byte-identical rebuild of **v1.0.2** has not been established.
 
 A single valid Bitcoin Core SQLite
 `wallet.dat` is encrypted directly using standard AES-256 CFB+MDC OpenPGP,
@@ -174,16 +174,12 @@ Test recovery on the actual target operating system before relying on it.
 
 ## Source, build inputs and reproducibility
 
-[The v1.0.1 build guide](docs/REBUILD.md) explains how to verify the released
+[The v1.0.2 build guide](docs/REBUILD.md) explains how to verify the released
 bytes, inspect the tagged source and prepare a new functional source build.
 The [native package guide](docs/NATIVE-REBUILD.md) describes the exact retained
 Calamares source companion, the packaged Thunar sources and the T2 input pins.
 
-This ISO was assembled locally from an existing Vault base and reviewed
-runtime/native/kernel inputs. The recorded local packaging scripts include
-historical paths and intermediate-image dependencies. They are provenance,
-not a claim that a fresh checkout currently recreates the complete ISO byte for
-byte. The T2 binary is exactly pinned, but the upstream T2 build references a
+This ISO was built cleanly via `tools/core-vault/build-live-iso.sh` against pinned January 1, 2027 Debian 13 snapshots (`debian/20270101T082749Z`, `debian-security/20270101T053011Z`) and reviewed runtime/native/kernel inputs. An independent byte-identical rebuild comparison has not yet been demonstrated. The T2 binary is exactly pinned, but the upstream T2 build references a
 mutable patch branch; the unknown patch commit is not invented.
 
 The previous successful v0.8.0 rebuild instructions and comparison evidence
@@ -192,12 +188,12 @@ and in [historical documentation](docs/history/v0.8.0/INDEX.md).
 
 ## Release verification and status
 
-Download `bitcoin-core-vault-v1.0.1-amd64.iso`, `SHA256SUMS`,
+Download `bitcoin-core-vault-v1.0.2-amd64.iso`, `SHA256SUMS`,
 `SHA256SUMS.asc` and `btcpavao-pgp.asc` from the
-[v1.0.1 release](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/tag/v1.0.1). The ISO is **1,202,388,992 bytes** and its SHA-256 is
+[v1.0.2 release](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/tag/v1.0.2). The ISO is **1,452,490,752 bytes** and its SHA-256 is
 
 ```text
-9c4266738ade2446ca33e5385eff52cdf6d043fba0a6c6e0fd09e0dc9e0db3ff
+bd2f2e4d10e51297ba002f6ea8807d550fdbddc00fc8e5f43354e45d06776975
 ```
 
 Inspect the public key with `gpg --show-keys --with-fingerprint btcpavao-pgp.asc`
@@ -219,16 +215,16 @@ personal keys.
   trap 'rm -rf -- "$keyring"' EXIT
   gpg --homedir "$keyring" --batch --import btcpavao-pgp.asc
   gpg --homedir "$keyring" --batch --assert-signer 787A2AAFB0D119CA0522B2A5B9C99AF8578896D0 --verify SHA256SUMS.asc SHA256SUMS
-  iso=bitcoin-core-vault-v1.0.1-amd64.iso
+  iso=bitcoin-core-vault-v1.0.2-amd64.iso
   awk -v name="$iso" '$2 == name || $2 == "*" name {print; n++} END {if (n != 1) exit 1}' SHA256SUMS |
     sha256sum --strict --check -
 )
 ```
 
 GnuPG should report a good signature from the confirmed key. The following
-line should name the v1.0.1 ISO and report `OK`. The [build provenance](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.1/BUILD-PROVENANCE.json)
-and [release notes](docs/RELEASE-v1.0.1.md) distinguish final-ISO content/UI checks,
-earlier installer/settings checks and Pavao's physical-machine acceptance.
+line should name the v1.0.2 ISO and report `OK`. The [build provenance](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.2/BUILD-PROVENANCE.json)
+and [release notes](docs/RELEASE-v1.0.2.md) distinguish final-ISO content/UI checks,
+real Core 32.2 regtest checks, and prior physical-machine acceptance.
 A successful checksum check authenticates the selected release bytes; it does
 not replace hardware testing or a security review.
 
@@ -252,7 +248,7 @@ to their original releases, not automatically to this ISO.
 ## Source and licenses
 
 The public repository preserves the published Git history. The
-[v1.0.1 source snapshot](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.1/bitcoin-core-vault-v1.0.1-source.tar.gz)
+[v1.0.2 source snapshot](https://github.com/btcpavao/bitcoin-core-vault-releases/releases/download/v1.0.2/bitcoin-core-vault-v1.0.2-source.tar.gz)
 contains the tagged Vault files for inspection; `SOURCE-COMMIT.txt` identifies
 that revision and is covered by the release's checksum list. Large upstream
 T2 inputs are fetched by exact size/hash pins instead of being stored in Git.
@@ -263,5 +259,5 @@ Release asset.
 Original Vault integration is licensed under the scoped [MIT license](LICENSE).
 Upstream programs, patches, libraries and artwork retain their own licenses.
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md),
-[the current release scope](docs/RELEASE-v1.0.1.md) and the
+[the current release scope](docs/RELEASE-v1.0.2.md) and the
 [historical test record](docs/TESTING.md).
