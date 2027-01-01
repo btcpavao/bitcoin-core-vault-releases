@@ -27,27 +27,33 @@ The project is independently developed. An independent security audit has yet to
 
 ## Screenshots
 
-These screenshots show the Live RAM desktop, its built-in guide and an installed session of Vault v0.6.0. The backup example uses a disposable USB drive.
+These screenshots show Bitcoin Core Vault v1.0.1 captured at 1280 × 800 in disposable offline Live RAM sessions. Practice wallets are unfunded and the backup example uses a disposable USB drive.
 
 ### Offline workspace
 
-![Vault Home with the Bitcoin Core, Wallet Backup, Decrypt Backup and KeePassXC launchers](docs/screenshots/home.png)
+![Vault v1.0.1 Home desktop in default Dark theme showing ten launchers, crisp SVG logos, and power controls](docs/screenshots/home.png)
 
 Open Bitcoin Core to create a wallet or sign a transaction offline. The current session keeps wallets and working files in RAM.
 
+### Light appearance
+
+![Vault v1.0.1 Home desktop in selectable Light appearance across all ten launcher cards and footer controls](docs/screenshots/home-light.png)
+
+Switch between the default Dark desktop and the Light theme in **Settings → Display Settings**.
+
 ### Practical Vault Guide
 
-![Vault Guide showing the offline Vault, the online Node and the files transferred between them](docs/screenshots/guide.png)
+![Vault v1.0.1 card-first Vault Guide showing the offline Vault, online Node, and USB transfer workflow](docs/screenshots/guide.png)
 
 The first chapter shows which computer creates the watch-only copy, prepares the payment and signs it.
 
 ### Wallet Backup
 
-![Create Encrypted Backup with the Save to menu open and the available destinations visible](docs/screenshots/backup.png)
+![Vault v1.0.1 Create Encrypted Backup with USB destination selected and ready to create and verify every encryption layer](docs/screenshots/backup.png)
 
 Open **Save to** and choose your mounted backup drive to keep the encrypted file after shutdown.
 
-[Decrypt Backup screenshot](docs/screenshots/recover.png) · [Capture details](docs/screenshots/CAPTURE.json) · [Website gallery](https://btcpavao.com/en/bitcoin-core/debian-images/#vault)
+[Settings screenshot](docs/screenshots/settings.png) · [Decrypt Backup screenshot](docs/screenshots/recover.png) · [Capture details](docs/screenshots/CAPTURE.json) · [Website gallery](https://btcpavao.com/bitcoin-core/debian-images/#vault)
 
 ## Use Vault
 
